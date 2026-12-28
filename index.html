@@ -71,7 +71,7 @@ header{color:#fff;padding:8px 10px 10px;z-index:3;border-bottom:3px solid #0a243
 #barra{background:var(--paper);border:3px solid var(--ink);border-bottom:0;padding:7px 9px 9px;max-height:60%;overflow-y:auto}
 #barra .cab{display:flex;gap:8px;align-items:center}#barra .cab>div{flex:1}#barra .cab button{width:46px}
 #barra .vida{display:block;height:8px;background:#d8c795;margin:3px 0}#barra .vida u{display:block;height:100%;background:var(--blue)}
-#barra .bot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:7px}#barra .bot button{padding-inline:0;font-size:19px}
+#barra .bot{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:7px}#barra .bot button{padding-inline:0;font-size:19px}#barra .av2{grid-template-columns:1fr 1fr}#barra .av3{grid-template-columns:repeat(3,minmax(0,1fr))}
 #barra .lis{display:grid;gap:6px;margin-top:7px}#barra .lis button{text-align:left}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .acts button{flex:1 1 130px}
@@ -128,11 +128,12 @@ const HQ=23, HQR=1;                              // sector de tu cuartel general
 const AZULES=[17,19,22,23,25,26,27];              // sectores con los que arrancás
 const CLAVE='palitos-mdp-3';                      // las partidas viejas (palitos-mdp-1 y -2) no se tocan
 /* crece: cuánto cobra el mando rojo por día; sube con sus sectores y con los días. osadia: ventaja que pide el mando rojo para atacar. piensa: cada cuántos días decide.
+   aire: plata por día que el mando rojo pone aparte para bases, aviones y antiaéreas.
    cuartel: tropa con la que arranca el cuartel rojo y que nunca lo deja. Menos que esto y se gana corriendo derecho el primer día */
 const DIF=[
- {n:'Tranqui', plata:520, crece:.015,fuerza:.85, frentes:1, osadia:1.7, piensa:5, paz:32, cuartel:{inf:16,ant:4,art:2}},
- {n:'Normal',  plata:460, crece:.01, fuerza:1,   frentes:2, osadia:1.4, piensa:3, paz:24, cuartel:{inf:18,ant:5,art:2}},
- {n:'Brava',   plata:300, crece:.04, fuerza:1.12,frentes:3, osadia:1.2, piensa:2, paz:16, cuartel:{inf:12,ant:3,art:2}}];
+ {n:'Tranqui', plata:700, crece:.015,fuerza:.85, frentes:1, osadia:1.7, piensa:5, paz:32, aire:.3, cuartel:{inf:16,ant:4,art:2}},
+ {n:'Normal',  plata:660, crece:.01, fuerza:1,   frentes:2, osadia:1.4, piensa:3, paz:24, aire:.4, cuartel:{inf:18,ant:5,art:2}},
+ {n:'Brava',   plata:560, crece:.02, fuerza:1.12,frentes:3, osadia:1.2, piensa:2, paz:16, aire:.6, cuartel:{inf:12,ant:3,art:2}}];
 const TERR={u:['Barrio',1.3],b:['Parque',1.1],p:['Zona portuaria',1.25],e:['Costa',1.45]};
 const RITMO=[0,1,1.5,2],COLA=5,rapido=l=>l>1?`. Trabaja x${String(RITMO[l]).replace('.',',')}`:'';   // velocidad de producción por nivel
 /* hace: qué unidades produce */
@@ -142,21 +143,28 @@ const EDIF={
  cua:{n:'Cuartel',c:70,hace:['inf','ant'],d:l=>'Produce infantería y antitanques'+rapido(l)},
  tal:{n:'Taller de artillería',c:110,hace:['art','aae'],d:l=>'Produce artillería y antiaéreas'+rapido(l)},
  fta:{n:'Fábrica de tanques',c:140,hace:['tan'],d:l=>'Produce tanques'+rapido(l)},
+ aer:{n:'Base aérea',c:160,hace:['caz','bom'],d:l=>`Produce cazas y bombarderos. Tiene lugar para ${LUGAR*l}`+rapido(l)},
  hos:{n:'Hospital',c:80,d:()=>'Sube la moral todos los días y salva heridos'},
  ref:{n:'Refugio civil',c:75,d:()=>'Sube el apoyo internacional todos los días'},
  tri:{n:'Trinchera',c:35,d:l=>`+${35*l}% de defensa en este sector`},
  hq:{n:'Cuartel general',c:0,hace:['inf'],d:()=>'Produce infantería. Si lo perdés, se termina la partida'}};
-/* c costo; dias de producción; dano por unidad y por día a cada clase (avi: aviones, se usa recién en la etapa 4);
-   vel casilleros por día; alc casilleros; bar y abi: cuánto rinde parada en un barrio y en el resto del mapa */
+/* c costo; dias de producción; dano por unidad y por día a cada clase (avi: aviones);
+   vel casilleros por día; alc casilleros; radio: hasta dónde se aleja un avión de su base; bar y abi: cuánto rinde parada en un barrio y en el resto del mapa */
 const UNID={
  inf:{n:'Infantería',s:'de infantería',p:'de infantería',c:12,dias:1,vida:10,clase:'inf',dano:{inf:2,bli:.5,avi:.3},vel:40,alc:6,sueldo:.5,bar:1.25,abi:1},
  ant:{n:'Antitanque',s:'antitanque',p:'antitanques',c:22,dias:2,vida:10,clase:'inf',dano:{inf:1,bli:5,avi:0},vel:34,alc:10,sueldo:.7,bar:1.3,abi:1},
  tan:{n:'Tanque',s:'tanque',p:'tanques',c:45,dias:4,vida:40,clase:'bli',dano:{inf:5,bli:4,avi:0},vel:60,alc:8,sueldo:1.5,bar:.65,abi:1.15},
  art:{n:'Artillería',s:'de artillería',p:'de artillería',c:40,dias:4,vida:12,clase:'inf',dano:{inf:5,bli:3,avi:0},vel:26,alc:45,sueldo:1.2,bar:1,abi:1},
- aae:{n:'Antiaérea',s:'antiaérea',p:'antiaéreas',c:30,dias:3,vida:14,clase:'inf',dano:{inf:1,bli:1,avi:7},vel:34,alc:30,sueldo:1,bar:1,abi:1}};
+ aae:{n:'Antiaérea',s:'antiaérea',p:'antiaéreas',c:30,dias:3,vida:14,clase:'inf',dano:{inf:1,bli:1,avi:7},vel:34,alc:30,sueldo:1,bar:1,abi:1},
+ caz:{n:'Caza',s:'caza',p:'cazas',c:55,dias:5,vida:20,clase:'avi',dano:{inf:1,bli:1,avi:7},vel:260,alc:9,radio:150,sueldo:2,bar:1,abi:1},
+ bom:{n:'Bombardero',s:'bombardero',p:'bombarderos',c:70,dias:6,vida:24,clase:'avi',dano:{inf:7,bli:6,avi:0},vel:200,alc:0,radio:190,sueldo:2.5,bar:1,abi:1}};
+/* aviones. LUGAR: cuántos entran por nivel de base. CARGAN: días para volver a cargar. RONDA: días de patrulla por carga. SALIDA: días de daño que descarga de una vez una pasada contra el suelo.
+   AIRE: por cuánto se multiplica lo que se les pega a los aviones, que están a tiro nada más que un rato. BLANCO_A: a cuántos casilleros del punto elegido buscan a quién tirarle. ZONA_P: radio que cuida una patrulla.
+   MUNDO: apoyo internacional que cuesta bombardear un barrio u otro lugar, como mucho una vez cada tantos días por sector */
+const LUGAR=4,CARGAN=1,RONDA=2,SALIDA=2,AIRE=4,BLANCO_A=10,ZONA_P=28,MUNDO={u:12,otro:6,dias:6};
 /* guerra urbana. ARMA: rumbos (de 45 grados) por día que giran el arma y el casco, y cuánto se puede apartar el blanco del frente del arma para tirarle.
    Los tipos que no están acá giran al instante. PIE: los que entran a un edificio. DEMUELE: cuánto de su daño va también contra el edificio ocupado al que le tiran */
-const ARMA={tan:{gira:9,casco:5,arco:.6},art:{gira:3,casco:3,arco:.8},aae:{gira:12,casco:12,arco:1}},PIE={inf:1,ant:1},DEMUELE={tan:1,art:1.3,ant:.4};
+const ARMA={tan:{gira:9,casco:5,arco:.6},art:{gira:3,casco:3,arco:.8},aae:{gira:12,casco:12,arco:1}},PIE={inf:1,ant:1},DEMUELE={tan:1,art:1.3,ant:.4,bom:1};
 const LADERO=1.35,TRASERO=1.75;                  // daño a un tanque por el costado y por atrás
 const ADENTRO=[2.2,1.7],ASALTO=1.25,PEGADO=1.5,REPARO=1.3;   // por cuánto se divide el daño: adentro de un edificio sano o dañado, adentro con infantería en la puerta, pegado a un edificio, pegado a casas o ruinas
 const VENTANA=2;                                 // casilleros de más que alcanzan los que tiran desde un edificio
@@ -164,6 +172,7 @@ const VISTA=[25,40];                             // hasta dónde ve una tropa pa
 const VEDADOS=[6,7,8,12,13];                     // sectores donde los edificios son solo obstáculos: no se ocupan ni se dañan
 const CERCA=6;                                   // con un enemigo a esta distancia, la artillería pega la mitad
 const MODOS={auto:['Auto','Automático: ayuda, se cubre y se retira sola'],mantener:['Mantener','Mantener posición: pelea donde está y no se mueve sola'],agresivo:['Agresivo','Agresivo: además ataca y toma lo que tiene cerca']};
+const MODOSAV={auto:['Auto','Automático: los cazas en la base salen solos contra los bombarderos. Los bombarderos esperan tu orden'],mantener:['Mantener','Mantener: solo salen con una orden tuya'],agresivo:['Agresivo','Agresivo: los bombarderos también salen solos, salvo contra barrios. Baja el apoyo del mundo']};
 const PASOS=40;                                  // pasos fijos de simulación por día
 const SUELDO=[['Bajo',.6,-.45],['Normal',1,0],['Alto',1.6,.4]];   // multiplica el sueldo de cada tipo; moral por día
 const AYUDA=.16;                                 // plata por día por cada punto de apoyo internacional
@@ -204,10 +213,10 @@ const SALTOS=SECT.map(()=>99);{let q=[...AZULES];q.forEach(i=>SALTOS[i]=0);while
 
 function nueva(nombre,dif,semilla=Math.random()*4294967296|0){
  const D=DIF[dif];
- S={v:3,az:semilla,nombre,dif,dia:1,h:0,m:D.plata,a:65,i:55,paga:1,sec:[],ej:[],nid:1,log:[],cd:{},prox:9,ult:[],tregua:0,deuda:0,rojo:0,fin:null,vel:1,baj:0,ev:null,obj:null,ed:{},cr:[]};
+ S={v:3,az:semilla,nombre,dif,dia:1,h:0,m:D.plata,a:65,i:55,paga:1,sec:[],ej:[],av:[],nid:1,log:[],cd:{},prox:9,ult:[],tregua:0,deuda:0,rojo:0,raire:200,fin:null,vel:1,baj:0,ev:null,obj:null,ed:{},cr:[]};
  const t=[],sec=S.sec=SECT.map((q,i)=>{const o=AZULES.includes(i)?'a':'r',d=SALTOS[i],hq=i==HQ||i==HQR;
   t[i]=hq?(o=='a'?{inf:8}:D.cuartel):o=='a'?([17,19,22].includes(i)?2:0):d==1?1+R(2):d==2?2+R(2):2+R(3);
-  return {o,ob:LOTES[i].map((_,k)=>hq&&!k?edificio('hq'):null),k:q[1],pel:-1e6}});
+  return {o,ob:LOTES[i].map((_,k)=>hq&&!k?edificio('hq'):null),k:q[1],pel:-1e6,bom:-1e6,bor:-1e6}});
  // en las guarniciones rojas de 3 o más, un antitanque reemplaza a dos soldados
  t.forEach((n,i)=>{const m=n>2&&sec[i].o=='r'?{inf:n-2,ant:1}:n.inf?n:{inf:n};for(const k in m)if(m[k])reclutar(sec[i].o,i,k,m[k])});
  sec[19].ob[0]=edificio('fab');
@@ -216,9 +225,9 @@ function nueva(nombre,dif,semilla=Math.random()*4294967296|0){
 }
 const edificio=b=>({b,l:1,cola:[],f:0,reu:null});   // cola: tipos encargados; f: avance del primero (0 a 1); reu: casillero de reunión
 const suma=m=>Object.values(m).reduce((n,x)=>n+x,0), total=u=>suma(u.u);
-const tropas=o=>S.ej.reduce((n,u)=>n+(u.o==o?total(u):0),0);
+const todos=()=>[...S.ej,...S.av], tropas=o=>todos().reduce((n,u)=>n+(u.o==o?total(u):0),0);
 const niv=b=>S.sec.reduce((n,s)=>n+(s.o=='a'?s.ob.reduce((n,x)=>n+(x&&x.b==b?x.l:0),0):0),0);
-const sueldos=()=>S.ej.reduce((n,u)=>{if(u.o=='a')for(const t in u.u)n+=u.u[t]*UNID[t].sueldo;return n},0);
+const sueldos=()=>todos().reduce((n,u)=>{if(u.o=='a')for(const t in u.u)n+=u.u[t]*UNID[t].sueldo;return n},0);
 const mios=()=>S.sec.filter(s=>s.o=='a').length;
 const fuerza=o=>o=='a'?.7+S.a/166+.06*niv('arm'):DIF[S.dif].fuerza;
 const defensa=s=>TERR[s.k][1]+.35*Math.max(0,...s.ob.map(x=>x&&x.b=='tri'?x.l:0))+(s==S.sec[HQ]||s==S.sec[HQR]?.8:0);
@@ -236,7 +245,7 @@ let avT;function aviso(t){const a=$('aviso');a.textContent=t;a.style.opacity=1;c
 
 /* ---- ejércitos: {id,o,a,b,u,hp,ruta,orden,modo,plan,planHasta} y lo que anota la IA de tropas. ruta guarda casilleros (b*NA+a); f es cuánto avanzó hacia el próximo ---- */
 const CEN=SECT.map(s=>({a:s[2],b:s[3]}));
-const ej=id=>S.ej.find(u=>u.id==id), ix=p=>p.b*NA+p.a, pto=i=>({a:i%NA,b:i/NA|0}), sector=u=>ZZ[ix(u)], ahora=()=>S.dia*PASOS+S.h;
+const ej=id=>S.ej.find(u=>u.id==id)||S.av.find(u=>u.id==id), ix=p=>p.av?abajoDe(p):p.b*NA+p.a, pto=i=>({a:i%NA,b:i/NA|0}), sector=u=>ZZ[ix(u)], ahora=()=>S.dia*PASOS+S.h;
 const dist=(p,q)=>Math.hypot(p.a-q.a,p.b-q.b)/Math.SQRT2;   // en casilleros
 const tipos=m=>Object.keys(UNID).filter(t=>m[t]), valor=m=>tipos(m).reduce((n,t)=>n+m[t]*UNID[t].c/UNID.inf.c,0);   // valor: cuántos soldados se pagan con lo mismo
 const barato=m=>tipos(m).sort((x,y)=>UNID[x].c-UNID[y].c)[0], principal=m=>tipos(m).sort((x,y)=>m[y]*UNID[y].c-m[x]*UNID[x].c)[0];
@@ -267,15 +276,15 @@ function suelto(p,max=14){let r=null,m=1e9;const a0=Math.round(p.a),b0=Math.roun
 let MAPA_DE=null;function obstaculos(){MAPA_DE=S;TIROS.clear();LOTES.forEach((l,i)=>l.forEach((p,k)=>{const b=S.sec[i].ob[k];for(const c of celdas(p.a,p.b)){PISA[c]=b?0:2.5;MURO[c]=b&&b.b!='tri'?2:0}}));
  EDI.forEach((e,k)=>{const m=ruina(k)>1?1:e.alto;if(MURO[e.c[0]]!=m)for(const c of e.c)MURO[c]=m})}
 /* u: cuántas de cada tipo; hp: vida sumada de cada tipo, completa si no se dice */
-function crear(o,p,u,hp={}){const v={id:S.nid++,o,a:p.a,b:p.b,u:{...u},hp:{},ruta:[],orden:null,modo:'auto',plan:null,planHasta:0,f:0,mov:0,pel:-1e6,tir:-1e6,ocup:ahora(),pue:null,sola:0,miedo:0,ini:vidaMax(u),ed:null,cub:-1e6,rc:o=='a'?5:1,rt:o=='a'?5:1,cas:o=='a'?5:1,tor:o=='a'?5:1};for(const t in u)v.hp[t]=hp[t]??u[t]*UNID[t].vida;S.ej.push(v);return v}
+function crear(o,p,u,hp={}){const v={id:S.nid++,o,a:p.a,b:p.b,u:{...u},hp:{},ruta:[],orden:null,modo:'auto',plan:null,planHasta:0,f:0,mov:0,pel:-1e6,tir:-1e6,ocup:ahora(),pue:null,sola:0,miedo:0,ini:vidaMax(u),ed:null,cub:-1e6,aire:-1e6,dair:0,ra:o=='a'?5:1,toa:o=='a'?5:1,rc:o=='a'?5:1,rt:o=='a'?5:1,cas:o=='a'?5:1,tor:o=='a'?5:1};for(const t in u)v.hp[t]=hp[t]??u[t]*UNID[t].vida;S.ej.push(v);return v}
 const quieta=(o,p,r,menos)=>S.ej.find(u=>u!=menos&&u.o==o&&u.ed==null&&!u.orden&&!u.ruta.length&&dist(u,p)<=r);
 function sumarle(u,t,n,hp=n*UNID[t].vida){u.u[t]=(u.u[t]||0)+n;u.hp[t]=(u.hp[t]||0)+hp;u.ini+=n*UNID[t].vida}
 function reclutar(o,i,t,n,p=CEN[i]){const u=quieta(o,p,2);if(u){sumarle(u,t,n);return u}return crear(o,p,{[t]:n})}
-function quitar(u){S.ej=S.ej.filter(e=>e!=u)}
+function quitar(u){if(u.av)S.av=S.av.filter(e=>e!=u);else S.ej=S.ej.filter(e=>e!=u)}
 /* saca unidades de un tipo sin contarlas como bajas de combate */
 function sacar(u,t,n){const q=u.u[t];if(n>=q){delete u.u[t];delete u.hp[t];if(!total(u))quitar(u)}else{u.hp[t]*=(q-n)/q;u.u[t]=q-n}}
 function juntar(d,u){for(const t in u.u)sumarle(d,t,u.u[t],u.hp[t]);quitar(u);if(d.ed!=null&&(!aPie(d)||total(d)>EDI[d.ed].cap))d.ed=null;
- for(const v of S.ej)if(v.orden&&v.orden.id==u.id){if(v==d)parar(v);else v.orden.id=d.id}
+ for(const v of todos())if(v.orden&&v.orden.id==u.id){if(v==d)parar(v);else v.orden.id=d.id}
  ts=[...new Set(ts.map(i=>i==u.id?d.id:i))]}
 /* m: cuántas de cada tipo se van. Cada parte se lleva la vida que le toca */
 function separar(u,m){const l=tipos(m),n=suma(m);if(n<1||n>=total(u)||l.some(t=>!(m[t]<=u.u[t])))return null;const v0={},hp={},i=DD.map(([x,y])=>en(u.a+2*x,u.b+2*y)?ix(u)+2*x+2*y*NA:-1).find(j=>j>=0&&PISA[j]&&PISA[j]<8&&ISLA[j]==ISLA[ix(u)]);
@@ -322,18 +331,24 @@ function llego(u){const q=u.orden;u.orden=null;if(q&&q.t=='ocupar')return entrar
 const rinde=(t,u)=>UNID[t][S.sec[sector(u)].k=='u'?'bar':'abi'], LEJOS=new WeakMap(),BLANCO=new WeakMap();   // LEJOS: a quién le tira de lejos. BLANCO: el último al que le tiró. Solo para dibujar
 /* alguna tropa de o tiene a la vista a e: sin eso, la artillería no le puede tirar */
 const loVen=(o,e)=>S.ej.some(v=>v.o==o&&dist(v,e)<=VISTA[1]+largo(v)+largo(e)&&tiro(v,e)<=VISTA[v.ed!=null?1:0]);
+const CIELO=new WeakMap(),cielo=u=>{const c=CIELO.get(u);return c&&ahora()-c[1]<=1&&ej(c[0].id)==c[0]?c[0]:null};   // a qué avión le está tirando. Solo para dibujar y contar qué hace
 function combate(){const t=ahora();if(MAPA_DE!==S)obstaculos();if(S.tregua){for(const u of S.ej)girar(u);return}
  const dano=new Map(),obra=new Map(),visto=new Map(),F={a:fuerza('a'),r:fuerza('r')},cura=1-Math.min(.35,.07*niv('hos')),entra=u=>{if(t-u.pel>2*PASOS)u.ini=vidaMax(u.u);u.pel=t};
- const marcado=(o,e)=>{let r=visto.get(e);if(r==null)visto.set(e,r=loVen(o,e));return r};
+ const marcado=(o,e)=>{let r=visto.get(e);if(r==null)visto.set(e,r=loVen(o,e));return r},arriba=S.av.filter(vuela);
  for(const u of S.ej){const l=[],mas=u.ed!=null?VENTANA:0,R=alc(u)+mas,arma=tipos(u.u).filter(k=>ARMA[k]),r0=arma.length?Math.max(R,...arma.map(k=>k=='art'?0:UNID[k].alc*1.5)):R;
   for(const e of S.ej)if(e.o!=u.o){const d=dist(u,e);if(d-largo(u)-largo(e)<=r0)l.push([e,tiro(u,e),d])}
   // a quién le tira cada tipo: al enemigo ordenado o al más cercano que tenga a la vista; la artillería, por arriba de los edificios, al más cercano que vea alguien
   const blanco=(k,r=UNID[k].alc)=>{let m=null,x=1e9;for(const [e,c,d] of l){const q=k=='art'?Math.min(c,d):c;if(q>r+mas||k=='art'&&!marcado(u.o,e))continue;if(u.orden&&u.orden.t=='atacar'&&u.orden.id==e.id)return e;if(q<x){x=q;m=e}}return m};
   const huye=u.orden&&u.orden.t=='retirar',B={};if(l.length)for(const k in u.u)B[k]=blanco(k);
+  // aviones enemigos: los edificios no los tapan. La antiaérea los elige antes que a nadie y apunta aparte del resto; la infantería les tira si no tiene otra cosa
+  let av=null,dv=huye?0:u.u.aae?UNID.aae.alc*1.5:u.u.inf?UNID.inf.alc+mas:0;if(dv)for(const e of arriba)if(e.o!=u.o){const d=dist(u,e);if(d<=dv){dv=d;av=e}}
+  if(u.u.aae){const e=av||B.aae;u.ra=haciaR(u.ra,e?rumboA(u,sitio(e)):u.rc,ARMA.aae.gira/PASOS)}
   const mira=huye?null:arma.reduce((m,k)=>m||B[k],null)||(l.length&&arma.length&&!huye?arma.reduce((m,k)=>m||k!='art'&&blanco(k,UNID[k].alc*1.5),null):null)||(arma.length||huye?null:B[principal(u.u)]);
-  girar(u,mira);if(huye||!l.length)continue;   // el que se retira no tira
+  girar(u,mira);if(u.u.aae){u.toa=Math.round(u.ra)&7;if(arma.length==1){u.rt=u.ra;u.tor=u.toa}}if(huye||!l.length&&!av)continue;   // el que se retira no tira
   const encima=l.some(x=>x[1]<=CERCA);
-  for(const k in u.u){const e=B[k],q=UNID[k];if(!e||ARMA[k]&&difR(u.rt,rumboA(u,sitio(e)))>ARMA[k].arco)continue;   // todavía está girando
+  for(const k in u.u){const e=B[k],q=UNID[k],apunta=k=='aae'?u.ra:u.rt;
+   if(av&&q.dano.avi&&(k=='aae'||!e)&&dv<=q.alc+mas){if(ARMA[k]&&difR(apunta,rumboA(u,av))>ARMA[k].arco)continue;const g=dano.get(av)||{},j=tipoAv(av);g[j]=(g[j]||0)+u.u[k]*q.dano.avi*AIRE/PASOS*F[u.o];dano.set(av,g);if(k=='aae')CIELO.set(u,[av,t]);continue}
+   if(!e||ARMA[k]&&difR(apunta,rumboA(u,sitio(e)))>ARMA[k].arco)continue;   // todavía está girando
    const s=S.sec[sector(e)];let d=u.u[k]*rinde(k,u)/PASOS*F[u.o];if(k=='art'&&encima)d/=2;
    if(e.ed!=null&&DEMUELE[k])obra.set(e.ed,(obra.get(e.ed)||0)+d*q.dano.inf*DEMUELE[k]);
    const c=e.ed!=null&&PIE[k]&&pegada(u,e.ed)?ASALTO:u.ed!=null&&pegada(e,u.ed)?1:amparo(e,sitio(u));if(c>1)e.cub=t;
@@ -373,7 +388,8 @@ function empieza(i,o){
  else parte('Empezó el ataque a '+NOMBRES[i]+'.')}
 function herir(u,g){let x=0;for(const t in g){u.hp[t]-=g[t];const n=Math.min(u.u[t],Math.max(0,Math.ceil(u.hp[t]/UNID[t].vida-1e-9)));x+=u.u[t]-n;if(n)u.u[t]=n;else{delete u.u[t];delete u.hp[t]}}
  if(u.o=='a'&&x){S.baj+=x;S.a=cl(S.a-x*.45,0,100)}
- if(total(u))return;const i=sector(u),mio=S.sec[i].o=='a';quitar(u);
+ if(u.av){if(x)derribado(u,x,Object.keys(g)[0]);if(!total(u))quitar(u);return}
+if(total(u))return;const i=sector(u),mio=S.sec[i].o=='a';quitar(u);
  if(u.o=='r'&&mio&&!enSec(i,'r').length){sum({a:1.5});parte('Aguantamos en '+NOMBRES[i]+'.')}
  else if(u.o=='a'&&!mio&&!enSec(i,'a').length){sum({a:-2});parte('Fracasó el ataque a '+NOMBRES[i]+'.',1)}}
 const cercaDe=(i,o,r)=>S.ej.some(e=>e.o==o&&dist(e,CEN[i])<=r);
@@ -383,7 +399,7 @@ function conquista(){if(S.tregua)return;for(const u of S.ej){const i=sector(u);i
 const cuidan=(i,o)=>S.ej.some(e=>e.o!=o&&dist(e,CEN[i])<=8+largo(e)&&tiro(e,CEN[i])<=6+(e.ed!=null?VENTANA:0));
 function tomar(i,o){const s=S.sec[i];s.o=o;
  // los edificios cambian de dueño y bajan un nivel; uno de nivel 1 queda en pie la mitad de las veces. Lo encargado se pierde
- if(i!=HQ&&i!=HQR)s.ob=s.ob.map(b=>{if(!b)return b;const l=b.l>1?b.l-1:az()<.5?1:0;return l?{...edificio(b.b),l}:null});obstaculos();
+ if(i!=HQ&&i!=HQR)s.ob=s.ob.map(b=>{if(!b)return b;const l=b.l>1?b.l-1:az()<.5?1:0;return l?{...edificio(b.b),l}:null});obstaculos();evacuar(i);
  if(o=='a'){sum({a:s.k=='u'?4:2.5});parte('¡Tomamos '+NOMBRES[i]+'!')}
  else{sum({a:-4});parte('Perdimos '+NOMBRES[i]+'.',1)}
  estatica();
@@ -391,18 +407,74 @@ function tomar(i,o){const s=S.sec[i];s.o=o;
  if(i==HQR&&o=='a')fin(1,'¡Ganaste la guerra!','La bandera azul flamea en el cuartel enemigo.')}
 /* producción: avanza el primero de cada cola. La unidad sale por la puerta y, si hay punto de reunión en tierra propia, va para allá */
 function producir(){S.sec.forEach((s,i)=>s.ob.forEach((b,k)=>{if(!b||!b.cola.length)return;b.f+=RITMO[b.l]/PASOS/UNID[b.cola[0]].dias;if(b.f<1-1e-9)return;
- b.f=0;const t=b.cola.shift(),p=pto(LOTES[i][k].p),va=b.reu!=null&&S.sec[ZZ[b.reu]].o==s.o;
+ b.f=0;const t=b.cola.shift();if(UNID[t].radio){reagrupar(escuadra(s.o,i,k,t,1));if(!b.cola.length&&s.o=='a')aviso('Cola terminada en '+NOMBRES[i]);return}
+  const p=pto(LOTES[i][k].p),va=b.reu!=null&&S.sec[ZZ[b.reu]].o==s.o;
  if(va)ir(crear(s.o,p,{[t]:1}),b.reu,{t:'mover',reu:1});else reclutar(s.o,i,t,1,p);
  if(!b.cola.length)aviso('Cola terminada en '+NOMBRES[i])}))}
-/* bombardeo: se lleva el 40% de cada tipo, sacando de a una de la tropa que más tiene */
-function bombazo(i){const m=juntos(enSec(i,'r')),l=tipos(m).map(t=>[t,Math.round(m[t]*.4)]);if(l.every(x=>!x[1]))l[0][1]=1;
- for(const [t,n] of l)for(let q=n;q--;)sacar(enSec(i,'r').filter(u=>u.u[t]).sort((x,y)=>y.u[t]-x.u[t])[0],t,1);return Object.fromEntries(l)}
+/* ---- aviones: S.av, escuadrillas de un solo tipo. Tienen la misma forma que un ejército (u, hp, orden, modo) más av:1, y a,b con decimales porque no van por la grilla.
+   base: [sector, terreno]. fase: base, ida, zona (patrullando), muda (cambia de base) o vuelta. carga: de 0 a 1, listos para salir con 1. nafta: días que le quedan de patrulla. rb: rumbo, de 0 a 8.
+   orden: {t:'atacar',id} un enemigo, {t:'atacar',a,b} un punto, {t:'patrullar',a,b} o {t:'base',i,k}. Atacar y patrullar se repiten, volviendo a cargar cada vez, hasta que no queda a quién o se cancela ---- */
+const vuela=v=>v.fase!='base', tipoAv=v=>tipos(v.u)[0], radio=v=>UNID[tipoAv(v)].radio, pista=(i,k)=>medio(LOTES[i][k]), sede=v=>pista(...v.base);
+const abajoDe=p=>{let a=cl(Math.round(p.a),0,NA-1),b=cl(Math.round(p.b),0,NB-1);if(a+b&1)a+=a?-1:1;return b*NA+a}, vedado=p=>VEDADOS.includes(ZZ[abajoDe(p)]);
+const enBase=(v,i,k)=>v.base[0]==i&&v.base[1]==k, alojados=(i,k)=>S.av.reduce((n,v)=>n+(enBase(v,i,k)||v.orden&&v.orden.t=='base'&&v.orden.i==i&&v.orden.k==k?total(v):0),0);
+const cupo=(i,k)=>{const b=S.sec[i].ob[k];return b&&b.b=='aer'?LUGAR*b.l-b.cola.length-alojados(i,k):0};      // cuenta los que están en la cola y los que vienen de otra base
+const basesDe=o=>S.sec.flatMap((s,i)=>s.o==o?s.ob.map((b,k)=>b&&b.b=='aer'?[i,k]:0).filter(Boolean):[]);
+function escuadra(o,i,k,t,n,hp=n*UNID[t].vida){const v={id:S.nid++,av:1,o,...pista(i,k),u:{[t]:n},hp:{[t]:hp},base:[i,k],fase:'base',carga:1,nafta:0,rb:o=='a'?5:1,sale:-1e6,ruta:[],orden:null,modo:'auto',plan:null,ocup:ahora(),tir:-1e6,ini:n*UNID[t].vida};S.av.push(v);return v}
+/* los que quedan listos y sin orden se juntan con los del mismo tipo que ya esperan en la base */
+function reagrupar(v){const d=S.av.find(w=>w!=v&&w.o==v.o&&!vuela(w)&&w.carga==1&&!w.orden&&enBase(w,...v.base)&&tipoAv(w)==tipoAv(v));if(d)juntar(d,v)}
+function partirAv(v,n){const t=tipoAv(v),q=v.u[t];if(!(n>0&&n<q))return null;const w={...v,id:S.nid++,u:{[t]:n},hp:{[t]:v.hp[t]*n/q},base:[...v.base],orden:null,plan:null};v.u[t]-=n;v.hp[t]-=w.hp[t];w.ini=vidaMax(w.u);v.ini=vidaMax(v.u);S.av.push(w);return w}
+function regresar(v){v.orden=v.plan=null;if(vuela(v))v.fase='vuelta'}
+/* da una orden. Devuelve por qué no se puede, o '' si salió bien. En vuelo y con carga, cambia de rumbo en el acto; si ya tiró, primero vuelve a cargar */
+function mandarAv(v,q){const t=tipoAv(v);
+ if(q.t=='base'){if(enBase(v,q.i,q.k)){regresar(v);return''}if(v.orden&&v.orden.t=='base'&&v.orden.i==q.i&&v.orden.k==q.k)return'';if(dist(v,pista(q.i,q.k))>radio(v))return'Esa base queda fuera de su radio';if(cupo(q.i,q.k)<total(v))return'No hay lugar en esa base'}
+ else{const p=q.id!=null?ej(q.id):q;if(dist(sede(v),p)>radio(v))return'Queda fuera de su radio de acción';
+  if(q.t=='atacar'){if(S.tregua)return'Hay alto el fuego';if(p.av&&t=='bom')return'Los bombarderos no pueden con otros aviones: mandá cazas';if(!p.av&&vedado(p))return'Esa zona no se bombardea'}}
+ v.orden=q;if(!q.ia){v.plan=null;v.ocup=ahora()}if(vuela(v))v.fase=q.t=='base'?'muda':v.carga==1?'ida':'vuelta';return''}
+/* perdieron la base: van a otra propia con lugar que esté dentro de su radio. Los que no encuentran, se pierden */
+function sinBase(v){const t=tipoAv(v),en=NOMBRES[v.base[0]];v.orden=v.plan=null;
+ for(const [i,k] of basesDe(v.o).filter(b=>dist(v,pista(...b))<=radio(v)).sort((x,y)=>dist(v,pista(...x))-dist(v,pista(...y)))){const n=Math.min(total(v),cupo(i,k));if(n<1)continue;const w=n<total(v)?partirAv(v,n):v;w.base=[i,k];if(!vuela(w))w.sale=ahora();w.fase='vuelta';
+  if(w==v){if(v.o=='a')parte(`Los aviones de ${en} se van a la base de ${NOMBRES[i]}.`);return}}
+ const n=total(v);quitar(v);if(v.o=='a'){S.baj+=n;S.a=cl(S.a-n*.45,0,100);parte(`Perdimos ${compo({[t]:n})}: se quedaron sin base cerca.`,1)}}
+function evacuar(i){for(const v of [...S.av]){const q=v.orden,va=q&&q.t=='base',si=(i,k)=>{const b=S.sec[i].ob[k];return S.sec[i].o==v.o&&b&&b.b=='aer'};if(va&&q.i==i&&!si(q.i,q.k))regresar(v);
+ if(v.base[0]!=i||si(...v.base))continue;if(va&&v.orden){v.base=[q.i,q.k];v.orden=null;if(!vuela(v))v.sale=ahora();v.fase='vuelta'}else sinBase(v)}}
+/* avanza hacia p. Vuela siempre para adelante y dobla de a poco; muy cerca, va derecho */
+function rumbear(v,p){const m=vel(v)/PASOS,d=dist(v,p),r=d>.01?rumboA(v,p):v.rb;v.rb=d<=m*2?r:haciaR(v.rb,r,.9);const x=Math.min(m,d<=m*2?d:m)*Math.SQRT2,w=v.rb*Math.PI/4;v.a+=Math.cos(w)*x;v.b+=Math.sin(w)*x}
+const masCerca=(l,p,r)=>{let m=null;for(const e of l){const d=dist(e,p);if(d<=r){r=d;m=e}}return m};
+const ANTES=new WeakMap(),BOMBAS=[],CAIDAS=[];          // solo para dibujar: dónde estaba en el paso anterior, bombas cayendo y aviones derribados
+function derribado(v,n,t){for(let k=0;k<n;k++){CAIDAS.push({o:v.o,t,a:v.a,b:v.b,rb:v.rb,alto:1,T:T+k*.25});if(CAIDAS.length>12)CAIDAS.shift()}if(v.o=='a')parte(`Nos derribaron ${n==1?'un avión':n+' aviones'}.`,1);else aviso(n==1?'¡Avión rojo derribado!':`¡${n} aviones rojos derribados!`)}
+function volar(){const t=ahora(),dano=new Map(),obra=[],cura=1-Math.min(.35,.07*niv('hos')),pega=(e,j,x)=>{const g=dano.get(e)||{};g[j]=(g[j]||0)+x;dano.set(e,g)};
+ // una pasada contra el suelo descarga todo de una vez sobre una tropa. Adentro de un edificio reciben menos, y el edificio también se rompe
+ const pasada=(v,e)=>{const k=tipoAv(v),q=UNID[k],i=sector(e),s=S.sec[i],hp=suma(e.hp),c=e.ed!=null?ADENTRO[ruina(e.ed)]||1:1;let d=total(v)*SALIDA*fuerza(v.o),x=0;
+  if(k=='bom')bombardean(i,v.o);if(e.ed!=null&&DEMUELE[k])obra.push([e.ed,d*q.dano.inf*DEMUELE[k]]);
+  d/=s.o==e.o?reparo(s,c):c;if(e.o=='a')d*=cura;for(const j in e.u){const g=d*q.dano[UNID[j].clase]*e.hp[j]/hp;x+=g;pega(e,j,g)}
+  e.aire=t;e.dair+=x;v.carga=0;v.fase='vuelta';if(k=='bom')crater(e,t);BOMBAS.push({v:[v.a,v.b],p:sitio(e),n:Math.min(6,total(v)*2),k,T});if(BOMBAS.length>12)BOMBAS.shift()};
+ for(const v of [...S.av]){ANTES.set(v,[v.a,v.b]);const k=tipoAv(v),q=UNID[k],casa=sede(v),suelo=e=>e.o!=v.o&&!e.av&&!vedado(e);if(v.orden&&!v.orden.ia)v.ocup=t;
+  let m=v.orden&&v.orden.id!=null?ej(v.orden.id):null;
+  if(v.orden&&v.orden.t=='atacar'&&(S.tregua||v.orden.id!=null&&(!m||m.av&&!vuela(m)||dist(m,casa)>q.radio*1.1||!m.av&&vedado(m)))){regresar(v);m=null}    // ya no hay blanco, se fue del radio o hay tregua
+  const o=v.orden;
+  if(!vuela(v)){if(v.carga<1){v.carga+=1/CARGAN/PASOS;if(v.carga<1-1e-9)continue;v.carga=1;if(!o){reagrupar(v);continue}}
+   if(!o)continue;v.fase=o.t=='base'?'muda':'ida';v.sale=t;v.nafta=RONDA;v.rb=rumboA(v,o.t=='base'?pista(o.i,o.k):m||o)}
+  const p=v.fase=='vuelta'?casa:v.fase=='muda'?pista(o.i,o.k):m||o;let va=p;
+  if(v.fase=='zona'){const e=S.tregua?null:k=='caz'?masCerca(S.av.filter(e=>e.o!=v.o&&vuela(e)&&dist(e,p)<=ZONA_P),v,ZONA_P*2):masCerca(S.ej.filter(suelo),p,ZONA_P/2);
+   if(e&&k=='bom'&&dist(v,e)<=4){pasada(v,e);continue}
+   if(e)va=e;else{const w=Math.atan2(v.b-p.b,v.a-p.a)+.9;va={a:p.a+Math.cos(w)*14,b:p.b+Math.sin(w)*14}}}
+  rumbear(v,va);const d=dist(v,p);if((v.fase=='zona'||m&&m.av)&&(v.nafta-=1/PASOS)<=0){v.fase='vuelta';v.carga=0}
+  if(v.fase=='vuelta'||v.fase=='muda'){if(d<=.5){v.a=p.a;v.b=p.b;if(v.fase=='muda'){v.base=[o.i,o.k];v.orden=null}v.fase='base';if(v.carga==1&&!v.orden)reagrupar(v)}}
+  else if(v.fase=='ida'&&o.t=='patrullar'){if(d<=14)v.fase='zona'}
+  else if(v.fase=='ida'&&!(m&&m.av)&&d<=4){const e=m||masCerca(S.ej.filter(suelo),p,BLANCO_A);if(e)pasada(v,e);else{if(v.o=='a')aviso('No encontraron a nadie en ese punto y vuelven');regresar(v)}}
+  // los cazas les tiran a los aviones que tienen cerca, vayan adonde vayan
+  if(k=='caz'&&vuela(v)&&!S.tregua){const e=m&&m.av&&dist(v,m)<=q.alc?m:masCerca(S.av.filter(e=>e.o!=v.o&&vuela(e)),v,q.alc);if(e){pega(e,tipoAv(e),total(v)*q.dano.avi*AIRE/PASOS*fuerza(v.o));v.tir=t;BLANCO.set(v,e)}}}
+ for(const [e,g] of dano)herir(e,g);for(const [k,x] of obra)romper(k,x)}
+/* el mundo mira mal los bombardeos. En un mismo sector se paga una vez cada tantos días, aunque los aviones vayan y vengan */
+function bombardean(i,o){const s=S.sec[i],t=ahora(),c=o=='a'?'bom':'bor';if(t-s[c]<MUNDO.dias*PASOS)return;s[c]=t;
+ if(o=='a'){S.i=cl(S.i-(s.k=='u'?MUNDO.u:MUNDO.otro),0,100);parte(`Bombardeamos ${NOMBRES[i]}${s.k=='u'?', zona de casas':''}: el mundo mira mal.`,1)}else{S.i=cl(S.i+.6,0,100);parte(`¡Nos bombardean en ${NOMBRES[i]}!`,1)}}
 /* al sector propio más cercano que no quede para el lado del enemigo */
 function retirar(u){const e=S.ej.filter(e=>e.o!=u.o).sort((x,y)=>dist(u,x)-dist(u,y))[0];
  const l=CEN.map((c,i)=>i).filter(i=>S.sec[i].o==u.o&&dist(u,CEN[i])>6&&!cercaDe(i,u.o=='a'?'r':'a',12)).sort((x,y)=>dist(u,CEN[x])-dist(u,CEN[y]));
  const i=l.find(i=>!e||dist(e,CEN[i])>dist(u,CEN[i]))??l[0];return i!=null&&ir(u,ix(CEN[i]),{t:'retirar'})}
 /* alto el fuego: nadie sigue atacando y el que está en tierra ajena se vuelve */
-function cortarAtaques(){for(const u of S.ej)if(S.sec[sector(u)].o!=u.o){if(!retirar(u))parar(u)}else if(u.orden&&u.orden.t=='atacar'||S.sec[ZZ[destino(u)]].o!=u.o)parar(u)}
+function cortarAtaques(){for(const u of S.ej)if(S.sec[sector(u)].o!=u.o){if(!retirar(u))parar(u)}else if(u.orden&&u.orden.t=='atacar'||S.sec[ZZ[destino(u)]].o!=u.o)parar(u);
+ for(const v of S.av)if(v.orden&&v.orden.t=='atacar')regresar(v)}
 /* ===================== IA DE TROPAS: la misma para los dos bandos =====================
    Cada tropa libre piensa cada medio día, repartidas para que nunca lo hagan todas en el mismo paso.
    Solo mira lo que se ve en el mapa: dónde están las tropas, qué llevan y cuánta vida tienen. No mira órdenes, plata ni moral del otro bando.
@@ -412,7 +484,7 @@ const BASTA=1.4;                                 // con esta ventaja, un pedido 
 const CONTRA={tan:'ant',ant:'inf',inf:'tan'};    // quién le gana a quién
 /* completa lo que le falta a una partida vieja. Las tropas que quedaron donde ahora hay una pared salen al casillero libre más cercano */
 const mudar=u=>{const i=suelto(u,40);if(i!=null){const p=pto(i);u.a=p.a;u.b=p.b;u.f=0;if(u.ruta.length){const r=camino(i,PISA[destino(u)]?destino(u):suelto(pto(destino(u)),40));if(r)u.ruta=r;else parar(u)}}};
-function completar(s){const S0=S;S=s;s.ed??={};s.cr??=[];for(const u of s.ej){u.ocup??=s.dia*PASOS+s.h;u.pue??=null;u.miedo??=0;u.ini??=vidaMax(u.u);u.ed??=null;u.cub??=-1e6;u.rc??=u.o=='a'?5:1;u.rt??=u.rc;u.cas??=Math.round(u.rc)&7;u.tor??=Math.round(u.rt)&7}
+function completar(s){const S0=S;S=s;s.ed??={};s.cr??=[];s.av??=[];s.raire??=60;delete s.cd.bom;for(const x of s.sec){x.bom??=-1e6;x.bor??=-1e6}for(const u of s.ej){u.aire??=-1e6;u.dair??=0;u.ra??=u.rt??u.rc??(u.o=='a'?5:1);u.toa??=Math.round(u.ra)&7;u.ocup??=s.dia*PASOS+s.h;u.pue??=null;u.miedo??=0;u.ini??=vidaMax(u.u);u.ed??=null;u.cub??=-1e6;u.rc??=u.o=='a'?5:1;u.rt??=u.rc;u.cas??=Math.round(u.rc)&7;u.tor??=Math.round(u.rt)&7}
  obstaculos();const libre=i=>PISA[i]&&ISLA[i]==ISLA[ix(CEN[HQ])];for(const u of s.ej)if(!libre(ix(u)))mudar(u);else if(u.ruta.some(i=>!PISA[i])){const f=destino(u),r=camino(ix(u),libre(f)?f:suelto(pto(f),40));r?(u.ruta=r,u.f=0):parar(u)}
  for(const u of s.ej)if(u.pue!=null&&!libre(u.pue))u.pue=suelto(pto(u.pue),40);for(const x of s.sec)for(const b of x.ob)if(b&&b.reu!=null&&!libre(b.reu))b.reu=suelto(pto(b.reu),40);
  S=S0;MAPA_DE=null;return s}
@@ -443,7 +515,7 @@ function guarida(u,E){let r=null,m=15;const z=sector(u);if(z<0)return r;const f=
  return r}
 /* un casillero a tiro del tanque e pero por el costado o por atrás de su casco */
 const flanco=(u,e)=>{const r=tope(u)-1;let m=null,x=26;for(let k=2;k<7;k++){const w=(e.rc+k)*Math.PI/4,i=suelto({a:e.a+Math.cos(w)*r*Math.SQRT2*.8,b:e.b+Math.sin(w)*r*Math.SQRT2*.8},2);if(i==null)continue;const p=pto(i),d=dist(u,p)+ANGOSTO[i];if(d<x&&difR(e.rc,rumboA(e,p))>1.3&&tiro(e,p)<=r+1){x=d;m=i}}return m};
-/* todo lo que la tropa podría hacer ahora, con su puntaje. Los aviones de la etapa 4 suman acá sus filas */
+/* todo lo que la tropa podría hacer ahora, con su puntaje */
 function opciones(u){
  const l=[],t=ahora(),i=sector(u),en=NOMBRES[i],casa=S.sec[i].o==u.o,fija=atada(u),puede=j=>!fija||j==i,cerca=cercanos(u,45),enc=cerca.filter(e=>dist(e,u)<=12),art=cerca.filter(e=>e.u.art);
  const mete=(t,p,x,mas)=>l.push({t,p,x,...mas}), fuera=(p,r)=>enc.every(e=>dist(e,p)>=r&&dist(e,p)>dist(e,u));
@@ -468,6 +540,14 @@ function opciones(u){
    else{const d=lugar(u,p=>!canones(u,p).length&&fuera(p,14),()=>0);d!=null?mete('cubrir',85,'Se cubre: le tira artillería que no alcanza',{i:d,o:'retirar',grave:1,g:'¡Artillería, atrás!'}):sinLugar('Le tira artillería que no alcanza')}}
   if(enc.length&&!u.u.art&&!adentro&&flojo(enc)){const c=CONTRA[principal(u.u)],d=lugar(u,p=>fuera(p,20),p=>propios(u,p,15).some(v=>v!=u)?15:0);
    d!=null?mete('debil',80,`Retrocede: ${UNID[c].n.toLowerCase()} le gana a lo que lleva`,{i:d,o:'retirar',grave:1,g:'¡Con esos no podemos!'}):sinLugar('Pelea contra su punto débil')}}
+ // aviones: la que no tiene antiaérea busca una amiga o se dispersa entre las casas; la antiaérea va con la que más atacan
+ const bajoAire=t-u.aire<2*PASOS&&!u.u.aae;if(bajoAire&&!enc.length&&!adentro){const aa=S.ej.filter(v=>v.o==u.o&&v.u.aae&&dist(u,v)<=100&&puede(sector(v))).sort((x,y)=>dist(u,x)-dist(u,y))[0];
+  if(aa){if(dist(u,aa)>14)mete('abrigo',72,'La atacan aviones: se acerca a una antiaérea amiga',{i:ix(aa),o:'mover',grave:1,g:'¡Aviones! ¡Con la antiaérea!'})}
+  else{const k=pie&&casa?guarida(u,cercanos(u,40)):null,d=k==null&&S.sec[i].k!='u'?lugar(u,p=>S.sec[ZZ[ix(p)]].k=='u'&&S.sec[ZZ[ix(p)]].o==u.o,()=>0):null;
+   if(k!=null)mete('edificio',72,'La atacan aviones: se mete en un edificio',{i:puerta(k,u),ed:k,o:'ocupar',grave:1,g:'¡Aviones! ¡Adentro!'});
+   else if(d!=null)mete('dispersa',72,'La atacan aviones: se dispersa hacia un barrio',{i:d,o:'mover',grave:1,g:'¡Aviones! ¡A dispersarse!'})}}
+ if(u.u.aae&&parteDe([u],'aae')>=.5&&!enc.length){const otra=p=>S.ej.some(v=>v!=u&&v.o==u.o&&v.u.aae&&(dist(v,p)<=20||v.orden&&dist(pto(destino(v)),p)<=15));
+  const f=S.ej.filter(v=>v!=u&&v.o==u.o&&!v.u.aae&&v.dair>1&&dist(u,v)<=120&&puede(sector(v))&&!otra(v)).sort((x,y)=>y.dair-x.dair)[0];if(f&&dist(u,f)>12)mete('custodia',48,`Va a cuidar el cielo en ${NOMBRES[sector(f)]}: es lo que más atacan los aviones`,{i:ix(f),o:'mover',pue:1,g:'¡Cubrimos el cielo!'})}
  const pegada=cerca.filter(e=>dist(e,u)<=16);
  if(u.u.art&&parteDe([u],'art')>=.5&&pegada.length){const lejos=p=>Math.min(...cerca.map(e=>dist(e,p))),d=lugar(u,p=>lejos(p)>=22,p=>lejos(p)<=44?40:0);
   d!=null?mete('alejar',82,'Se aleja del enemigo y sigue tirando desde lejos',{i:d,o:'mover',grave:1,g:'¡Se nos vienen, atrás!'}):sinLugar('Tiene al enemigo encima')}
@@ -489,7 +569,8 @@ function opciones(u){
  // su puesto. Si está en un sector que ya no es propio y se alejó, pasa a ser el centro propio más cercano
  let p=pto(u.pue);if(dist(u,p)>3&&S.sec[ZZ[u.pue]].o!=u.o)p=CEN.filter((c,j)=>S.sec[j].o==u.o).sort((x,y)=>dist(u,x)-dist(u,y))[0]||u;
  if((dist(u,p)>3||u.ed!=null)&&!enc.length&&!peleando(u)&&!(u.ed!=null&&cercanos(u,50).length)){const e=S.ej.filter(e=>e.o!=u.o&&dist(e,p)<=15),j=ZZ[ix(p)];
-  if(!puede(j))mete('quieta',20,`No vuelve a su puesto: es la única defensa de ${en}`);
+  if(t-u.aire<4*PASOS&&!u.u.aae)mete('quieta',20,'No vuelve a su puesto todavía: la estuvieron atacando aviones');
+  else if(!puede(j))mete('quieta',20,`No vuelve a su puesto: es la única defensa de ${en}`);
   else if(canones(u,p).length||ventaja([u],e,j)<=1)mete('quieta',20,'No vuelve a su puesto: ahí corre peligro');
   else mete('puesto',20,'Vuelve a su puesto: por acá ya no pasa nada',{i:ix(p),o:'mover',pue:1,g:'Volvemos al puesto'})}
  mete('quieta',10,adentro?'Se quedó en el edificio: hay enemigos cerca':'Está en su puesto, atenta a lo que pase');
@@ -504,7 +585,18 @@ function pensar(u){const t=ahora();if(u.orden&&!u.orden.ia||u.modo=='mantener'||
  if(o.i==null){if(va){u.ruta=[];u.orden=null;u.f=0}u.plan={t:o.t,p:o.p,x:o.x};u.planHasta=t;if(o.g)decir(u,o);return}
  if(!ir(u,o.i,o.id!=null?{t:'atacar',id:o.id,ia:1}:{t:o.o,ia:1,...o.ed!=null&&{ed:o.ed}}))return;
  u.plan={t:o.t,p:o.p,i:o.i,x:o.x,...o.grave&&{grave:1}};u.planHasta=t+2*PASOS;u.sola=1;if(o.pue)u.pue=o.i;if(o.t=='cubrir')u.miedo=t+4*PASOS;decir(u,o)}
-const cerebro=()=>{const t=ahora();for(const u of [...S.ej])if((t+u.id*7)%(PASOS/2)==0&&ej(u.id)==u)pensar(u)};
+const cerebro=()=>{const t=ahora();for(const u of [...S.ej])if((t+u.id*7)%(PASOS/2)==0&&ej(u.id)==u)pensar(u);for(const v of S.av)if((t+v.id*3)%8==0)pensarAv(v)};
+/* aviones quietos y listos, para los dos bandos. Los cazas salen a cortarles el paso a los bombarderos que ven dentro de su radio, si no van ya bastantes.
+   Los bombarderos salen solos únicamente si son rojos o si el jugador los puso en Agresivo, y en ese caso nunca contra barrios */
+function pensarAv(v){const t=ahora();if(v.orden||vuela(v)||v.carga<1||v.modo=='mantener'||S.tregua||v.o=='a'&&t-v.ocup<PASOS||vida(v)<.35)return;const k=tipoAv(v),b=sede(v);
+ const sale=(e,x,g)=>{if(!mandarAv(v,{t:'atacar',id:e.id,ia:1})){v.plan={t:k=='caz'?'intercepta':'bombardeo',p:60,x};decir(v,{x,g})}};
+ if(k=='caz'){const e=masCerca(S.av.filter(e=>e.o!=v.o&&vuela(e)&&e.u.bom&&S.av.reduce((n,w)=>n+(w.orden&&w.orden.id==e.id?total(w):0),0)<total(e)*1.5),b,radio(v));if(e)sale(e,'Sale a cortarles el paso a los bombarderos enemigos','¡A interceptar!');return}
+ if(v.o=='a'&&v.modo!='agresivo')return;let m=null,x=.5;
+ for(const e of S.ej){const i=sector(e);if(e.o==v.o||dist(b,e)>radio(v)||vedado(e)||v.o=='a'&&S.sec[i].k=='u')continue;
+  const aa=S.ej.reduce((n,q)=>n+(q.o==e.o&&q.u.aae&&dist(q,e)<=UNID.aae.alc?q.u.aae:0),0),cz=S.av.reduce((n,q)=>n+(q.o==e.o&&q.u.caz&&dist(q,e)<=40?q.u.caz:0),0);if(aa*2+cz>total(v))continue;       // bien defendida: no vale la pena
+  const hp=suma(e.hp),q=S.av.reduce((n,w)=>n+(w.orden&&w.orden.id==e.id?total(w):0),0),s=S.sec[i],c=e.ed!=null?ADENTRO[ruina(e.ed)]||1:1;let d=0;for(const j in e.u)d+=total(v)*SALIDA*UNID.bom.dano[UNID[j].clase]*e.hp[j]/hp;d/=s.o==e.o?reparo(s,c):c;
+  const p=Math.min(1,d/hp)*valor(e.u)*(v.o=='r'&&S.obj&&S.obj.a==i?3:1)*(peleando(e)?1.6:1)*(1-dist(b,e)/radio(v)*.4)/(1+q);if(p>x){x=p;m=e}}
+ if(m)sale(m,`Va a bombardear en ${NOMBRES[sector(m)]}`,'¡A bombardear!')}
 /* globito y línea en el Parte. De los rojos solo se ven los repliegues, que igual están a la vista; lo demás sería contar sus planes */
 const GLOBO=new WeakMap();
 function decir(u,o){if(u.o=='a'||o.grave&&o.t!='caza')GLOBO.set(u,[o.g,T]);if(u.o!='a')return;
@@ -516,15 +608,19 @@ function globito(u,x,y){const q=GLOBO.get(u);if(!q||T-q[1]>2||T<q[1])return;g.fo
 /* mando general rojo: cobra, elige qué producir, dónde juntar fuerzas y cuándo atacar. Mira lo mismo que vería un jugador */
 function mando(){const D=DIF[S.dif],rs=S.sec.filter(s=>s.o=='r').length,t=ahora();
  S.rojo+=UNID.inf.c*D.crece*(1+rs*.05+S.dia*.004);for(let q;S.sec[HQR].o=='r'&&S.rojo>=UNID[q=pedir()].c;){S.rojo-=UNID[q].c;reclutar('r',HQR,q,1)}
+ aviacion();
  if(S.dia%D.piensa)return;
  // tropas sin plan en curso: cada una vuelve al centro del sector donde está, y ahí se juntan
  const guar={},va={},idx=S.sec.map((s,i)=>i),n=i=>guar[i]?valor(guar[i].u):0;
  // lo que puede salir de un sector: en el cuartel queda la guarnición fija; en los demás, las unidades más baratas
- const sobra=(i,deja)=>{const m=guar[i]?{...guar[i].u}:{};if(i==HQR)for(const t in m)m[t]=Math.max(0,m[t]-(D.cuartel[t]||0));else while(deja--&&suma(m))m[barato(m)]--;return m};
+ const sobra=(i,deja)=>{const m=guar[i]?{...guar[i].u}:{};if(i==HQR)for(const t in m)m[t]=Math.max(0,m[t]-(t=='aae'?2:D.cuartel[t]||0));else while(deja--&&suma(m))m[barato(m)]--;return m};
  for(const u of S.ej.filter(u=>u.o=='r')){const i=sector(u);if(u.ed!=null){va[i]=(va[i]||0)+valor(u.u);continue}if(u.ruta.length){const d=ZZ[destino(u)];va[d]=(va[d]||0)+valor(u.u);continue}
-  if(cercanos(u,12).length||peleando(u)||u.orden||t<u.planHasta)continue;if(S.tregua&&S.sec[i].o!='r'){retirar(u);continue}
+  if(cercanos(u,12).length||peleando(u)||u.orden||t<u.planHasta||t-u.aire<3*PASOS&&!u.u.aae)continue;if(S.tregua&&S.sec[i].o!='r'){retirar(u);continue}
   if(dist(u,CEN[i])>3){if(!canones(u,CEN[i]).length)encarar(u,i,'junta',35)}else if(guar[i])juntar(guar[i],u);else guar[i]=u}
  const borde=idx.filter(i=>frente(i,'r')),azules=(p,r)=>valor(juntos(S.ej.filter(e=>e.o=='a'&&dist(e,p)<=r))),defienden=j=>S.ej.filter(e=>e.o=='a'&&(sector(e)==j||dist(e,CEN[j])<=12));
+ // las antiaéreas que sobran en el cuartel van a la base aérea y a lo que más atacan los aviones
+ if(guar[HQR]&&(guar[HQR].u.aae||0)>2){const cuida=i=>S.ej.some(u=>u.o=='r'&&u.u.aae&&(sector(u)==i||ZZ[destino(u)]==i)),golpes=i=>enSec(i,'r').reduce((n,u)=>n+u.dair,0);
+  const i=[...basesDe('r').map(b=>b[0]),...idx.filter(i=>golpes(i)>1).sort((x,y)=>golpes(y)-golpes(x))].find(i=>i!=HQR&&!cuida(i));if(i!=null)mandar(guar[HQR],{aae:Math.min(2,guar[HQR].u.aae-2)},i,'junta',35)}
  // objetivo: el sector azul más fácil al lado de uno propio, mejor si vale la pena. Se mantiene 10 días
  let ob=S.obj;if(!ob||t>ob.hasta||S.sec[ob.a].o!='a'||S.sec[ob.de].o!='r'){ob=null;let m=1e9;for(const i of borde)for(const j of VEC[i])if(S.sec[j].o=='a'){const q=azules(CEN[j],20)*defensa(S.sec[j])-n(i)-3*S.sec[j].ob.filter(b=>b&&b.b!='hq').length+az()*3;if(q<m){m=q;ob={de:i,a:j,hasta:t+10*PASOS}}}S.obj=ob}
  // de a un grupo por turno: tapa el hueco más grande del frente y, si no hay ninguno, junta fuerzas para el objetivo
@@ -542,6 +638,14 @@ function mando(){const D=DIF[S.dif],rs=S.sec.filter(s=>s.o=='r').length,t=ahora(
 /* qué falta según lo que se ve del jugador: contra tanques, antitanques; contra infantería, tanques; contra antitanques, infantería; contra artillería, tanques */
 function pedir(){const de=o=>{const l=S.ej.filter(u=>u.o==o);return t=>parteDe(l,t)},el=de('a'),yo=de('r');
  const q={inf:.35+.5*el('ant')+.3*el('aae'),ant:.1+.7*el('tan'),tan:.15+.3*el('inf')+.4*el('art'),art:.1+.1*el('inf')},s=suma(q),f=t=>q[t]/s-yo(t);return Object.keys(q).reduce((x,y)=>f(y)>f(x)?y:x)}
+/* aviación roja: con su propia plata, primero antiaéreas si el jugador tiene aviones, después una base lejos del frente, cazas contra los bombarderos que ve y bombarderos. Cuando no entran más, agranda la base */
+function aviacion(){const D=DIF[S.dif];S.raire+=D.aire*(1+S.dia*.004);if(S.dia<D.paz||S.sec[HQR].o!='r')return;const hay=o=>juntos(todos().filter(u=>u.o==o)),el=hay('a'),yo=hay('r'),b=basesDe('r'),plata=(m,t)=>(m[t]||0)*UNID[t].c;
+ for(const [i,k] of b)for(const t of S.sec[i].ob[k].cola)yo[t]=(yo[t]||0)+1;
+ if(plata(yo,'aae')<(plata(el,'caz')*.4+plata(el,'bom'))*.7){if(S.raire>=UNID.aae.c){S.raire-=UNID.aae.c;reclutar('r',HQR,'aae',1)}return}
+ if(!b.length){if(S.raire<EDIF.aer.c)return;const az=CEN.filter((c,i)=>S.sec[i].o=='a'),l=S.sec.map((s,i)=>i).filter(i=>S.sec[i].o=='r'&&S.sec[i].ob.some(x=>!x)&&!VEDADOS.includes(i)).map(i=>{const d=Math.min(...az.map(c=>dist(c,CEN[i])));return[(i==HQR&&d<UNID.bom.radio*.8?-1e3:frente(i,'r')?1e3:0)+d,i]}).sort((x,y)=>x[0]-y[0])[0];
+  if(l){const i=l[1],s=S.sec[i];S.raire-=EDIF.aer.c;s.ob[s.ob.findIndex(x=>!x)]=edificio('aer');obstaculos();for(const u of S.ej)if(!PISA[ix(u)]&&u.ed==null)mudar(u);parte('Los rojos construyeron una base aérea en '+NOMBRES[i]+'.',1)}return}
+ const t=plata(yo,'caz')<plata(el,'bom')*.7?'caz':'bom',q=b.find(([i,k])=>cupo(i,k)>0&&S.sec[i].ob[k].cola.length<COLA);
+ if(q){if(S.raire>=UNID[t].c){S.raire-=UNID[t].c;S.sec[q[0]].ob[q[1]].cola.push(t)}}else{const [i,k]=b[0],x=S.sec[i].ob[k];if(x.l<3&&S.raire>=mejora(x)){S.raire-=mejora(x);x.l++}}}
 const encarar=(u,i,t,p)=>{if(ir(u,ix(CEN[i]),{t:'mover',ia:1})){u.plan={t,p,i:ix(CEN[i])};u.planHasta=ahora()+2*PASOS;u.pue=ix(CEN[i])}};
 const mandar=(u,m,i,t,p)=>encarar(separar(u,m)||u,i,t,p);
 
@@ -549,6 +653,7 @@ function dia(){
  S.dia++;const c=cuentas();S.m+=c.neto;S.a=cl(S.a+tot(c.a),0,100);S.i=cl(S.i+tot(c.i),0,100);
  if(S.tregua&&!--S.tregua)parte('Terminó el alto el fuego.',1);
  for(const k in S.cd)if(S.cd[k]>0)S.cd[k]--;
+ for(const u of S.ej)u.dair*=.85;
  mando();
  if(S.m<0){S.deuda++;if(S.deuda==1)parte('¡Sin plata! Tenés 15 días para salir del rojo.',1);if(S.deuda>15)return fin(0,'Zona fundida','Quince días sin pagar sueldos. Nadie más te fía ni un lápiz.')}else S.deuda=0;
  if(S.a<=0)return fin(0,'Motín','La tropa dejó las armas y se volvió a casa.');
@@ -557,7 +662,7 @@ function dia(){
   S.ev=p[R(p.length)];S.ult.push(S.ev);if(S.ult.length>8)S.ult.shift();evento()}
  guardar()}
 /* un paso fijo: mismo resultado a cualquier velocidad */
-function tick(){producir();avanzar();combate();conquista();cerebro();if(!S.fin&&++S.h>=PASOS){S.h=0;dia()}}
+function tick(){producir();avanzar();volar();combate();conquista();cerebro();if(!S.fin&&++S.h>=PASOS){S.h=0;dia()}}
 function fin(ok,t,x){if(S.fin)return;S.fin={ok,t,x};guardar();finCarta()}
 const pazOk=()=>S.i>=80&&mios()>=14;
 
@@ -661,6 +766,11 @@ const OBRA={};function obra(b,o){const k=b+o;if(OBRA[k])return OBRA[k];const eq=
  // fábrica de tanques: nave alta de techo curvo, dos portones, chimeneas y un tanque en la puerta
  fta:(u,v,z)=>{if((B(u,v,3,6,2,5)||B(u,v,8,11,2,5))&&z<25)return z>20&&z<23?eq:0x8a8f94;if(B(u,v,2,22,2,15)){if(z<10)return z>7?eq:v==14&&(u>3&&u<10||u>12&&u<19)&&z<7?z==6||u==7||u==16?0x5b6870:z%2?0x2f3a40:0x3d4a52:u==21&&z>3&&z<7&&v%4<2?0x44687c:z<1?0x6d7b80:u%5==0?0x8b9ca2:0x9fb0b6;const d=Math.min(v-2,14-v);return z<10+Math.sqrt(d*3)?u%5?0x66757c:0x55636a:0}
   if(B(u,v,7,17,16,22)&&z<4)return v>17&&v<20?0x6f7d4e:0x343a34;if(B(u,v,9,14,17,21)&&z<7)return 0x7f8d5a;if(B(u,v,14,20,18,20)&&z==5)return 0x2a3034;return 0},
+ // base aérea: hangar de techo curvo con el portón a la pista, torre de control y manga de viento. El piso queda al ras, para estacionar los aviones encima
+ aer:(u,v,z)=>{if(!z)return v>13&&v<22?u<2||u>21?v%2?0xe9e2cf:0x565962:v==17&&u%5<3?0xe9e2cf:v==14||v==21?0x7f8186:0x5d6068:v>10||u>14?(u*3+v)%7?0xa9a497:0xb8b2a6:0x8f8a7e;
+  if(B(u,v,2,14,2,11)){const d=Math.min(v-2,10-v);if(z<5+Math.sqrt(d*6)){if(u==13&&v>3&&v<9&&z<7)return z==6?eq:v==6?0x2a2d28:0x3b4347;if(v==10&&z<6)return u>3&&u<12&&z<5?z%2?0x2f3a40:0x3d4a52:eq;return z<5?0x9fb0b6:u%4==1?0x7f8f96:v==6?eq:0x93a3a9}}
+  if(B(u,v,17,21,3,7)){if(z<12)return z%5>2&&(v==6||u==20)&&(u+v)%2?0x44687c:0xe8e2d4;if(z<16)return z==12?0xb8b2a6:v==6||u==20?0x7fc0d6:0x44687c;return z<17?eq:u==18&&v==4&&z<21?0x3a3f42:0}
+  return 0},
  hq:(u,v,z)=>{if(B(u,v,2,22,2,22)&&z<8)return z==7?u<3||v<3||u>20||v>20?0xb3a78e:0xcfc6b2:v==21&&u>9&&u<14&&z<5?u==11||u==12?0x4a3524:0x6b5a44:v==21&&z>1&&z<6&&u%4<2||u==21&&z>1&&z<6&&v%4<2?z==2||z==5?0x8a7f68:0x6fa0b4:z<1?0xb3a78e:0xe8dcc2;if(B(u,v,5,18,5,18)&&z<17)return z==16?u==5||v==5||u==17||v==17?tono(eq,.75):u>8&&u<14&&v>8&&v<14?0x8d999e:eq:v==17&&z>9&&z<15&&u%4<2||u==17&&z>9&&z<15&&v%4<2?z==10||z==14?0x8a7f68:0x6fa0b4:z==15?0xd2c6aa:0xf1e7d0;return 0}}[b];
  const s=vox(24,24,28,(u,v,z)=>{const q=f(u,v,z);return q&&tono(q,z<1?.74:.95+azarT(u>>1,v>>1,z>>1)*.09)});
  if(EDIF[b].hace){const x=s.getContext('2d'),X=b=='hq'?24:25,Y=b=='hq'?2:3;x.fillStyle='#e9e2cf';x.fillRect(X,Y,1,b=='hq'?20:24);x.fillStyle=col(o);x.fillRect(X+1,Y,9,6);x.fillStyle='#fff';x.fillRect(X+1,Y+2,9,1)}
@@ -966,12 +1076,39 @@ const MODELO={
    if(A<3.4&&F>-12&&F<-6&&z>=10&&z<12)return 0x6b4a30;if(A<3.4&&F>-14&&F<=-12&&z>=11&&z<19)return z>=17?eq:0x5c3f29;          // asiento
    if(A<1&&F>-9&&F<-7&&z>=8&&z<10)return NEGRO;if(Math.hypot(F-1,R,z-20)<1.8)return 0x2b3138;
    return 0}}};
-const BOCA={tan:[[31,0,17.5]],art:[[32,0,28.4]],aae:[[20,5,33],[20,-5,33]]};
-const CARRO=new Map(),TECHOVis={tan:[13,33],art:[17,33],aae:[9,34]},TOPEC=480,GRANDE={tan:1,art:1,aae:1};let nc=0;
+/* aviones inventados, a hélice y sin insignias: caza de un motor y bombardero de dos. v: 0 y 1 la hélice girando, 2 parado con el tren afuera. La capa 0 es solo la sombra */
+const ALAS={g:(o,F,R,z,lim,a,b,eq,tip)=>{const A=Math.abs(R);if(A>lim)return 0;const x=A/lim,de=a-x*x*4.2-x*1.5,at=b+x*x*2.6;if(F>de||F<at)return 0;return A>tip&&A<tip+5?eq:A>tip-1.5&&A<=tip||A>=tip+5&&A<tip+6.5?0xf4ecd2:F>de-1.3?tono(PINT[o][2],1.05):F<at+1.6?tono(PINT[o][1],.95):camo(o,F,R,z)}};
+MODELO.caz=(o,p,v,lj)=>{const eq=UNIF[o].eq,gr=lj?.6:0,ang=v==1?1.9:.35;return(F,R,z)=>{const A=Math.abs(R),h=z-9.5;
+ if(F>20.4&&F<22&&!lj||lj&&F>20&&F<22){const y=Math.hypot(R,h);if(y<9.5&&(v>1?A<1:Math.abs(Math.sin(Math.atan2(h,R)-ang))*y<1.1+gr))return y>7.6?0xf2c230:0x2a2d28}
+ const ra=F>21?Math.max(0,2.4-(F-21)*.7):F>12?4.6-(F-12)*.17:F>-4?4.7:4.7+(F+4)*.2,d=Math.hypot(R,h);
+ if(F>-22&&F<24.5&&d<ra+gr*.5){if(F>21)return eq;if(F>18.6)return 0x4a5156;if(F>16.8)return eq;if(F>9&&F<15&&A>3.6&&h>-1.5&&h<.8)return(F|0)%2?NEGRO:0x4a5156;if(F<-13&&F>-16)return eq;if(F>4&&F<16&&h>3)return tono(PINT[o][1],.8);return h<-1.8?tono(PINT[o][2],1.08):camo(o,F,R,z)}
+ const c=Math.hypot((F+2)/6.4,R/2.9,(z-13)/4.2);if(c<1&&z>12)return(F+20|0)%4==0||A>2.3?0x4a5156:z>15.4?0xc7eaf2:0x7fb6cc;                    // cabina
+ if(z>=7&&z<9){const q=ALAS.g(o,F,R,z,28,8,-3.5,eq,17);if(q)return A>8&&A<10&&F>6?NEGRO:q}
+ if(A>8&&A<9.4&&F>=6&&F<11&&Math.abs(z-8)<.8+gr)return NEGRO;
+ if(z>=10&&z<11.4&&A<11&&F<-15+(A>8?-1:0)-A*.12&&F>-22+A*.1)return F<-20.3?tono(PINT[o][1],.9):camo(o,F,R,z);
+ if(A<1+gr&&F<-13.5&&F>-23&&z>=10&&z<12+Math.min(8.5,(-13.5-F)*1.5))return z>17?0xf4ecd2:z>12?eq:camo(o,F,R,z);
+ if(v==2){if(Math.abs(A-7.5)<1&&Math.hypot(F-3.5,z-2.4)<2.5)return NEGRO;if(Math.abs(A-7.5)<.8&&Math.abs(F-3.5)<.9&&z<8)return FIERRO}
+ return 0}};
+MODELO.bom=(o,p,v,lj)=>{const eq=UNIF[o].eq,gr=lj?.6:0;return(F,R,z)=>{const A=Math.abs(R),h=z-11.5;
+ const ra=F>25?6.4-(F-25)*(F-25)*.05:F>-6?6.4:6.4+(F+6)*.16,d=Math.hypot(R,h);
+ if(F>-35&&F<35&&d<ra+gr*.5){if(F>28.5)return Math.abs(A-2.2)<.6||(F|0)%3==0?0x4a5156:h>1?0xc7eaf2:0x7fb6cc;if(F>27)return eq;if(F>17&&F<24&&h>2.6)return F>22&&h<5||A>2.6&&h<5?0x4a5156:h>5.4?tono(PINT[o][1],1.05):0x8fc7da;if(F<-15&&F>-19)return eq;if(F<-19&&F>-20.5)return 0xf4ecd2;return h<-3?tono(PINT[o][2],1.06):F>-6&&F<12&&A<1&&h>5?tono(PINT[o][1],.8):camo(o,F,R,z)}
+ if(Math.hypot(F+6,R,z-17.5)<3.7)return z>19?0xc7eaf2:(F|0)%2?0x4a5156:0x7fb6cc;                          // cúpula de arriba
+ if(z>=11&&z<13.2){const q=ALAS.g(o,F,R,z,42,11,-6,eq,27);if(q)return q}
+ const m=Math.hypot(A-15,z-11.3);                                                                    // motores
+ if(F>-7&&F<17&&m<4.1-(F<4?(4-F)*.18:0)+gr*.4)return F>15.4?0x4a5156:F>13.6?eq:F<-3?NEGRO:h>2?tono(PINT[o][1],1):camo(o,F,R,z);
+ if(F>=17&&F<19&&m<1.6)return eq;
+ if(F>=17.4&&F<19&&m<9){const w=Math.atan2(z-11.3,A-15);if(v>1?Math.abs(A-15)<1:Math.abs(Math.sin(w-(v?1.9:.35)))*m<1.1+gr)return m>7.4?0xf2c230:0x2a2d28}
+ if(z>=13&&z<14.6&&A<16&&F<-25-A*.12&&F>-34+A*.12)return F<-32+A*.12?tono(PINT[o][1],.9):camo(o,F,R,z);
+ if(A<1.1+gr&&F<-22&&F>-36&&z>=13&&z<14+Math.min(11,(-22-F)*1.3))return z>22.5?0xf4ecd2:z>15?eq:camo(o,F,R,z);
+ if(v==2){if(Math.abs(A-15)<1.3&&Math.hypot(F-6,z-3)<3.1)return NEGRO;if(Math.abs(A-15)<.8&&Math.abs(F-6)<1&&z<9)return FIERRO;if(A<1&&Math.hypot(F+31,z-7)<1.6)return NEGRO}
+ return 0}};
+const TAM={caz:64,bom:88};
+const BOCA={caz:[[12,8.7,8],[12,-8.7,8]],bom:[[0,0,6]],tan:[[31,0,17.5]],art:[[32,0,28.4]],aae:[[20,5,33],[20,-5,33]]};
+const CARRO=new Map(),TECHOVis={caz:[21,21],bom:[26,26],tan:[13,33],art:[17,33],aae:[9,34]},TOPEC=480,GRANDE={tan:1,art:1,aae:1};let nc=0;
 /* otro: sprite para salir del paso si en este cuadro ya se armaron varios */
 function carro(t,o,p,d,v,lj,otro){const id=t+o+p+d+'.'+v+lj;let c=CARRO.get(id);if(c)return c;if(otro&&nc>2)return otro;nc++;
- LISO=lj;const e=lj?2:1,n=64/e,nh=34/e,b=(d-1)*Math.PI/4,co=Math.cos(b),si=Math.sin(b),m=MODELO[t](o,p,v,lj),N=n*n,Q=new Int32Array(N*nh),mid=(n-1)/2;
- for(let j=0;j<n;j++)for(let i=0;i<n;i++){const du=(i-mid)*e,dv=(j-mid)*e,F=du*co+dv*si,R=dv*co-du*si;if(F*F+R*R<1056)for(let z=0;z*e<TECHOVis[t][p];z++)Q[z*N+j*n+i]=m(F,R,z*e+(e-1)/2)}
+ LISO=lj;const e=lj?2:1,tam=TAM[t]||64,solo=TAM[t]&&!p,n=tam/e,nh=34/e,b=(d-1)*Math.PI/4,co=Math.cos(b),si=Math.sin(b),m=MODELO[t](o,p,v,lj),N=n*n,Q=new Int32Array(N*nh),mid=(n-1)/2;
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++){const du=(i-mid)*e,dv=(j-mid)*e,F=du*co+dv*si,R=dv*co-du*si;if(F*F+R*R<tam*tam*.2578)for(let z=0;z*e<TECHOVis[t][p];z++)Q[z*N+j*n+i]=m(F,R,z*e+(e-1)/2)}
  // lleno: ocupación con 2 de margen (abajo del piso cuenta como lleno), para sacar las normales sin preguntar por los bordes
  const M=n+4,MM=M*M,lleno=new Uint8Array(MM*(nh+4)).fill(1,0,MM*2),paso=(a,c,h)=>h*MM+c*M+a,cerca=[];
  for(let z=0;z<nh;z++)for(let j=0;j<n;j++)for(let i=0;i<n;i++)if(Q[z*N+j*n+i])lleno[paso(i+2,j+2,z+2)]=1;
@@ -985,7 +1122,7 @@ function carro(t,o,p,d,v,lj,otro){const id=t+o+p+d+'.'+v+lj;let c=CARRO.get(id);
    if(ar){pon(X,Y,T,D);pon(X+1,Y,T,D)}if(iz)pon(X,Y+1,T,D);if(de)pon(X+1,Y+1,T,D)}
   if(!p)for(let z=0;z<alto;z++){const X=n+i-j+Math.round(z*.7),Y=(s>>1)+nh+1+Math.round(z*.15);ps[Y*W+X]=ps[Y*W+X+1]=1}}
  c=nuevoC(W,H);const x=c.getContext('2d'),I=x.createImageData(W,H),out=new Uint32Array(I.data.buffer),abgr=(q,k=1)=>(255<<24|(q&255)*k<<16|(q>>8&255)*k<<8|(q>>16&255)*k)>>>0,bor=abgr(lj?0xfffbe8:parseInt(OSCURO[o].slice(1),16));
- for(let k=W;k<W*H-W;k++){if(px[k]){const z=pz[k]+3.2;out[k]=abgr(px[k],pz[k-1]>z||pz[k+1]>z||pz[k-W]>z||pz[k+W]>z?.62:1)}else if(px[k-1]||px[k+1]||px[k-W]||px[k+W])out[k]=bor;else if(ps[k])out[k]=0x66341a10}
+ for(let k=W;k<W*H-W;k++){if(solo){if(ps[k])out[k]=0x66341a10}else if(px[k]){const z=pz[k]+3.2;out[k]=abgr(px[k],pz[k-1]>z||pz[k+1]>z||pz[k-W]>z||pz[k+W]>z?.62:1)}else if(px[k-1]||px[k+1]||px[k-W]||px[k+W])out[k]=bor;else if(ps[k])out[k]=0x66341a10}
  x.putImageData(I,0,0);c.ax=n+1;c.ay=mid+nh+1;
  if(p)c.boca=BOCA[t].map(([F,R,z])=>{const du=F*co-R*si,dv=F*si+R*co;return[(du-dv)/e,((du+dv)/2-z)/e]});
  if(CARRO.size>=TOPEC)CARRO.delete(CARRO.keys().next().value);CARRO.set(id,c);return c}
@@ -994,7 +1131,7 @@ function carroEn(q,x,y,k,re=[0,0]){g.imageSmoothingEnabled=k*dpr<.99;q.forEach((
 /* gira de a poco hacia el rumbo b, por el lado corto */
 const girarVis=(a,b,paso)=>{if(a==null)return b;const d=(b-a+12)%8-4;return Math.abs(d)<=paso?b:(a+Math.sign(d)*paso+8)%8};
 /* íconos de los carteles y los botones */
-const DIBU={inf:'..XXXX....XXXXXX.....XX.....XXXXX...XXXXXXXXXXXXXX.X...XXXX.....XX.XX...XXX.XXX..',ant:'.....XXX.....XXXXXXXXXXXXX.XXX........XX.XX....XXXXX.....XXX.....XX.XX...XXX.XXX.',tan:'...........XXXX.....XXXXXXX..XXXX....XXXXXXXXXXXXXXXXXXX.X.X.X.X.XXXXXXX..........',art:'.......XX......XXX.....XXX.....XXX...XXXXX...XX.XX....X...X....XX.XX.....XXX.....',aae:'..X...X....X...X....X...X....X...X...XXXXXXX...XXXXX.....XXX.....XXXXX...XX...XX.'};
+const DIBU={inf:'..XXXX....XXXXXX.....XX.....XXXXX...XXXXXXXXXXXXXX.X...XXXX.....XX.XX...XXX.XXX..',ant:'.....XXX.....XXXXXXXXXXXXX.XXX........XX.XX....XXXXX.....XXX.....XX.XX...XXX.XXX.',tan:'...........XXXX.....XXXXXXX..XXXX....XXXXXXXXXXXXXXXXXXX.X.X.X.X.XXXXXXX..........',art:'.......XX......XXX.....XXX.....XXX...XXXXX...XX.XX....X...X....XX.XX.....XXX.....',caz:'....X........X.......XXX...XXXXXXXXXXXXXXXXXX...XXX.......X.......XXX......X.X...',bom:'....X.......XXX...X.XXX.X.XXXXXXXXXXXXXXXXXX.X.XXX.X....XXX......XXX.....XXXXX...',aae:'..X...X....X...X....X...X....X...X...XXXXXXX...XXXXX.....XXX.....XXXXX...XX...XX.'};
 const ICO={};function icono(t,q){const k=t+q;if(!ICO[k]){const c=ICO[k]=nuevoC(9,9),x=c.getContext('2d');x.fillStyle=q;[...DIBU[t]].forEach((p,i)=>p=='X'&&x.fillRect(i%9,i/9|0,1,1))}return ICO[k]}
 const img=t=>`<img class="ico" alt="" src="${icono(t,'#10303d').toDataURL()}">`;
 /* ---- cámara ---- */
@@ -1008,7 +1145,7 @@ function medir(){const b=$('mapa').getBoundingClientRect(),p=!W;W=b.width;H=b.he
  if(p){cam.z=W<600?.95:1.25;const [x,y]=cen(HQ);cam.x=x;cam.y=y-40}limitar(cam)}
 const aMapa=i=>[i%NA*8+8,(i/NA|0)*4+4+ALTO];
 /* dónde se ve cada tropa: entre un casillero y el siguiente, según lo que falta para el próximo paso */
-function donde(u){const k=u.mov?u.f+Math.min(1,acc)*vel(u)/PASOS:u.f,i=Math.min(k|0,u.ruta.length),A=i?u.ruta[i-1]:ix(u),B=u.ruta[i],[x,y]=aMapa(A);
+function donde(u){if(u.av){const p=vuela(u)&&ANTES.get(u)||[u.a,u.b],f=Math.min(1,acc);return[(p[0]+(u.a-p[0])*f)*8+8,(p[1]+(u.b-p[1])*f)*4+4+ALTO]}const k=u.mov?u.f+Math.min(1,acc)*vel(u)/PASOS:u.f,i=Math.min(k|0,u.ruta.length),A=i?u.ruta[i-1]:ix(u),B=u.ruta[i],[x,y]=aMapa(A);
  if(B==null)return[x,y];const [X,Y]=aMapa(B),f=k-i;return[x+(X-x)*f,y+(Y-y)*f]}
 /* ---- tropa desplegada: con el mapa cerca se dibuja cada unidad. Es solo visual: la posición, el alcance y el combate son los del ejército.
    Acá se mide en casilleros sobre los ejes del piso (u baja a la derecha, v baja a la izquierda), en el mismo orden que DD ---- */
@@ -1101,12 +1238,12 @@ function ubicar(){const pila={},e=esc1();return S.ej.map(u=>{if(u.ed!=null){cons
 /* tropas bajo el dedo, la más cercana primero. Si una está claramente más cerca, solo esa */
 function tocadas(x,y){const e1=esc1(),ed=edificioEn(x,y),l=ubicar().map(p=>{if(p.u.ed!=null)return p.u.ed==ed||Math.abs(p.x-x)<=p.w&&Math.abs(p.y-15*e1-20-y)<=24?[p.u.ed==ed?8:Math.hypot(p.x-x,p.y-15*e1-20-y),p.u]:null;if(!p.pts)return Math.abs(p.x-x)<=p.w&&y<=p.y+12&&y>=p.y+12-p.h?[Math.hypot(p.x-x,p.y+12-p.h/2-y),p.u]:null;
   // desplegada: cuenta estar a menos de 24 px de alguna figura o encima del cartel
-  const r=Math.max(24,7*cam.z),d=Math.min(...p.pts.map(q=>Math.hypot(q[0]-x,q[1]-6*cam.z-y)),Math.hypot(Math.max(0,Math.abs(p.cx-x)-24),Math.max(0,Math.abs(p.cy+9-y)-10)));return d<=r?[d,p.u]:null}).filter(Boolean).sort((p,q)=>p[0]-q[0]);
+  const r=Math.max(24,7*cam.z),d=Math.min(...p.pts.map(q=>Math.hypot(q[0]-x,q[1]-6*cam.z-y)),Math.hypot(Math.max(0,Math.abs(p.cx-x)-24),Math.max(0,Math.abs(p.cy+9-y)-10)));return d<=r?[d,p.u]:null}).concat(ubicarAv().map(p=>(p.u.o=='a'||vuela(p.u))&&Math.abs(p.x-x)<=p.w&&y>=p.cy-6&&y<=p.y+p.h?[Math.hypot(p.x-x,p.y-y)*.7,p.u]:null)).filter(Boolean).sort((p,q)=>p[0]-q[0]);
  return l.filter(p=>p[0]<=l[0][0]+14).map(p=>p[1])}
 const FRENTE=[[1,.5],[-1,.5],[-1,-.5],[1,-.5]];
 const gente=(l,x,y,o,m,r,u)=>{const s=esc1(),d=r==0||r==3?1:-1,K=s*.46;if(x<-60||y<-60||x>W+60||y>H+60)return;let X=x-l.reduce((n,t)=>n+ancho(t),0)/2*s;
  l.forEach((t,i)=>{let c=X+ancho(t)/2*s,Y=y+(i%2)*4*s;X+=ancho(t)*s;const tira=m=='f'&&Math.floor(T*5+i*1.7)%3==0;
-  if(GRANDE[t]){const k=s*.72,cas=u.cas??1+2*r,tor=u.tor??1+2*r;if(t!='tan'){hombre(c-12*s*d,Y,'ope',m=='c'?'t'+Math.floor(T*11+i*3)%8:'q0',i);c+=5*s*d}const K=k,anda=m=='c',calmo=CALMO.matches,
+  if(GRANDE[t]){const k=s*.72,cas=u.cas??1+2*r,tor=(t=='aae'?u.toa:u.tor)??1+2*r;if(t!='tan'){hombre(c-12*s*d,Y,'ope',m=='c'?'t'+Math.floor(T*11+i*3)%8:'q0',i);c+=5*s*d}const K=k,anda=m=='c',calmo=CALMO.matches,
     q=[carro(t,o,0,cas,anda?4+(calmo?0:Math.floor(T*8+i)&3):0,1),carro(t,o,1,tor,tira&&!calmo?1:0,1)];carroEn(q,c,Y-2*K,K);
    if(tira){const b=q[1].boca,[a,h]=b[Math.floor(T*10+i)%b.length],X=c+a*K,Z=Y-2*K+h*K;g.fillStyle='#ffe27a';g.fillRect(X-2*s,Z-2*s,4*s,4*s);g.fillStyle='#fff';g.fillRect(X-s,Z-s,2*s,2*s)}}
   else hombre(c,Y,t,m=='c'?'t'+Math.floor(T*11+i*3)%8:m=='f'?(i%3==1?'k':'f')+(tira?1:0):'q'+(i%3==2?1:0),i);
@@ -1121,11 +1258,11 @@ function adentro(u,vivo){let v=VIS.get(u);if(!v)VIS.set(u,v={f:[],id:1,huella:[]
 const CADA={inf:1.1,ant:2.3,tan:1.8,art:2.3,aae:.7};
 function desplegadas(l){nuevos=nc=0;const z=cam.z,ks=z*MUN,F=[],vivo=enJuego(),adorna=vivo&&!CALMO.matches,cel=(x,y,w,h=w)=>g.fillRect(Math.round(x-w/2),Math.round(y-h/2),Math.max(1,Math.round(w)),Math.max(1,Math.round(h)));
  for(const p of l){if(!p.pts)continue;const {u,pts}=p,v=VIS.get(u),[cx,cy]=pant(...dePiso(v.U,v.V)),tira=vivo&&v.q&&ahora()-u.tir<=1,D=v.q?dist(u,v.q):99,medio=v.q?pant(...donde(v.q)):null;
-  v.f.forEach((f,j)=>{const X=cx+(pts[j][0]-cx)*desp,Y=cy+(pts[j][1]-cy)*desp,C=CADA[f.t]*(GRANDE[f.t]?1:.6+f.mide*.6),n=T/C+f.n*.37+u.id*.13,s=(n%1)*C,espera=f.pega==2&&v.q&&v.tira,calla=espera||!GRANDE[f.t]&&azarT(f.n,n|0,41)<.3;      // no tiran todos a la vez
-   const e={u,f,X,Y,t:f.t,s:tira&&!calla&&D<=UNID[f.t].alc?s:9,apunta:v.q&&!f.anda&&!espera,obj:medio&&f.o?pant(...dePiso(f.o.u,f.o.v)):medio};F.push(e);
+  v.f.forEach((f,j)=>{const X=cx+(pts[j][0]-cx)*desp,Y=cy+(pts[j][1]-cy)*desp,C=CADA[f.t]*(GRANDE[f.t]?1:.6+f.mide*.6),n=T/C+f.n*.37+u.id*.13,s=(n%1)*C,espera=f.pega==2&&v.q&&v.tira,calla=espera||!GRANDE[f.t]&&azarT(f.n,n|0,41)<.3,ci=f.t=='aae'&&vivo&&cielo(u);      // no tiran todos a la vez
+   const e={u,f,X,Y,t:f.t,s:tira&&!calla&&D<=UNID[f.t].alc?s:9,apunta:v.q&&!f.anda&&!espera,obj:medio&&f.o?pant(...dePiso(f.o.u,f.o.v)):medio};if(ci){e.s=s;e.apunta=1;e.obj=enAire(ci)}F.push(e);
    if(!GRANDE[f.t])return;
    // casco hacia donde avanza, arma hacia el enemigo; si el ejército trae cas y tor, mandan ellos
-   if(f.cas==null)f.cas=1+2*f.r;if(f.anda)f.cas=f.d;const cas=u.cas??f.cas,tor=u.tor??(e.apunta?f.d:cas),paso=!vivo||CALMO.matches?8:Math.min(1.5,(T-(f.tg??T))*10);f.tg=T;
+   if(f.cas==null)f.cas=1+2*f.r;if(f.anda)f.cas=f.d;const cas=u.cas??f.cas,tor=(f.t=='aae'?u.toa:u.tor)??(e.apunta?f.d:cas),paso=!vivo||CALMO.matches?8:Math.min(1.5,(T-(f.tg??T))*10);f.tg=T;
    f.vc=girarVis(f.vc,cas,paso);f.vt=girarVis(f.vt,tor,paso);e.cas=Math.round(f.vc)&7;e.tor=Math.round(f.vt)&7;e.marcha=v.marcha;
    if(f.t!='tan'){const w=(v.marcha?e.cas:e.tor)*Math.PI/4,co=Math.cos(w),si=Math.sin(w);F.push({...e,t:'ope',X:X+(-11*co-16*si)*z*desp,Y:Y+(-11*si+16*co)*.5*z*desp})}})}
  for(const {u} of l)if(u.ed!=null&&VISTO[u.ed]>2)F.push(...adentro(u,vivo));
@@ -1182,8 +1319,47 @@ let ZONA=null;function zona(u,r){const id=[u.ed,ix(u),r,Object.keys(S.ed).length
 /* alcance de una tropa elegida: claro lo que alcanza, oscuro lo tapado, y el arco del arma de los vehículos */
 function alcances(u){const c=sitio(u),[X,Y]=pant(c.a*8+8,c.b*4+4+ALTO),mas=u.ed!=null?VENTANA:0,l=tipos(u.u),d=l.filter(t=>t!='art'&&t!='aae').map(t=>UNID[t].alc),[ex,ey]=u.ed!=null?[X,Y]:pant(...donde(u)),q=cam.z*8*Math.SQRT2;
  if(d.length){const v=zona(u,Math.max(...d)+mas);g.save();g.setTransform(cam.z*dpr,0,0,cam.z*dpr,OX,OY);g.fillStyle='#ffd65a4d';g.fill(v.ve2);g.fillStyle='#0b1c3080';g.fill(v.no);g.restore()}
- for(const t of l)if(ARMA[t]){const r=UNID[t].alc*q;g.beginPath();g.moveTo(ex,ey);for(let k=-6;k<=6;k++){const w=(u.rt+ARMA[t].arco*k/6)*Math.PI/4;g.lineTo(ex+Math.cos(w)*r,ey+Math.sin(w)*r/2)}g.closePath();if(t=='tan'){g.fillStyle='#ffc93c4d';g.fill()}g.strokeStyle='#10303d';g.lineWidth=3.5;g.stroke();g.strokeStyle='#ffc93c';g.lineWidth=1.5;g.stroke()}
+ for(const t of l)if(ARMA[t]){const r=UNID[t].alc*q;g.beginPath();g.moveTo(ex,ey);for(let k=-6;k<=6;k++){const w=((t=='aae'?u.ra:u.rt)+ARMA[t].arco*k/6)*Math.PI/4;g.lineTo(ex+Math.cos(w)*r,ey+Math.sin(w)*r/2)}g.closePath();if(t=='tan'){g.fillStyle='#ffc93c4d';g.fill()}g.strokeStyle='#10303d';g.lineWidth=3.5;g.stroke();g.strokeStyle='#ffc93c';g.lineWidth=1.5;g.stroke()}
  for(const r of new Set(l.map(t=>UNID[t].alc+(PIE[t]?mas:0)))){if(u.ed!=null)break;g.beginPath();g.ellipse(ex,ey,r*q,r*q/2,0,0,7);g.strokeStyle='#10303d';g.lineWidth=3.5;g.stroke();g.strokeStyle='#ff8a3c';g.lineWidth=1.5;g.stroke()}}
+/* ---- aviones en pantalla. alto: de 0 en la pista a 1 en vuelo. ubicarAv: x,y el centro del dibujo, cy el cartel, w y h la zona para tocar, sy el piso ---- */
+const alto=v=>{if(!vuela(v))return 0;const s=(ahora()+Math.min(1,acc)-v.sale)/7,[x,y]=donde(v),p=v.fase=='vuelta'?sede(v):v.fase=='muda'&&v.orden?pista(v.orden.i,v.orden.k):null,d=p?Math.hypot((x-8)/8-p.a,(y-4-ALTO)/4-p.b)/Math.SQRT2/26:1,h=cl(Math.min(s,d),0,1);return h*h*(3-2*h)};
+const vueloH=t=>(t=='bom'?34:27)*Math.max(cam.z,.95), enAire=v=>{const [x,y]=pant(...donde(v));return[x,y-alto(v)*vueloH(tipoAv(v))]}, escAv=()=>Math.max(cam.z*MUN,.46);
+function ubicarAv(){const pila={},z=cam.z;return S.av.map(u=>{const [x,sy]=pant(...donde(u)),k=u.base.join();if(!vuela(u)){const n=pila[k]=(pila[k]??-1)+1;return{u,x,y:sy-6*z,sy,cy:sy-Math.max(20,24*z)-26-n*(28-8*desp),w:Math.max(24,24*z),h:Math.max(16,20*z)}}
+ const y=sy-alto(u)*vueloH(tipoAv(u));return{u,x,y,sy,cy:y-26-(u.u.bom?26:21)*escAv(),w:Math.max(24,30*escAv()),h:Math.max(20,20*escAv())}})}
+/* un avión con el centro en (x,y). K: píxeles de pantalla por píxel del modelo */
+const AVI=new WeakMap();function avionEn(o,t,x,y,K,rb,v,capa=1){const lj=K*dpr<.7?1:0,c=carro(t,o,capa,rb&7,v,lj),k=K*(lj?2:1);if(x<-80||y<-80||x>W+80||y>H+80)return c;g.imageSmoothingEnabled=k*dpr<.99;g.drawImage(c,Math.round(x-c.ax*k),Math.round(y-c.ay*k),c.width*k,c.height*k);g.imageSmoothingEnabled=false;return c}
+/* lugar de cada avión de la escuadrilla, en punta de flecha: [x,y] en píxeles del modelo */
+const formacion=(v,rb)=>{const n=Math.min(5,total(v)),w=rb*Math.PI/4,co=Math.cos(w),si=Math.sin(w),d=v.u.bom?34:27;return Array.from({length:n},(_,i)=>{const f=-(i+1>>1)*d*.75+(n>1?d*.5:0),r=(i%2?1:-1)*(i+1>>1)*d;return[(f*co-r*si)*1.41,(f*si+r*co)*.707]}).sort((a,b)=>a[1]-b[1])};
+const LUGARES=[[17,18],[5.5,18],[17.5,8.5],[8,9]];              // dónde estacionan, en la grilla de 24 x 24 de la obra
+const humo=(x,y,w,q)=>{g.fillStyle=q;g.beginPath();g.arc(x,y,w,0,7);g.fill()};
+/* antes que las tropas: estacionados, sombras, radio, rutas y zonas de patrulla */
+function avionesAbajo(l,punteada){const z=cam.z,q=z*8*Math.SQRT2,ova=(p,r,c,w,f)=>{const [x,y]=pant(p.a*8+8,p.b*4+4+ALTO);g.beginPath();g.ellipse(x,y,r*q,r*q/2,0,0,7);if(f){g.fillStyle=f;g.fill()}g.strokeStyle='#10303d';g.lineWidth=w+2;g.stroke();g.strokeStyle=c;g.lineWidth=w;g.stroke()};
+ const quietos={};for(const {u} of l)if(!vuela(u)){const k=u.base.join();(quietos[k]??=[]).push(...Array(total(u)).fill(tipoAv(u)))}
+ for(const k in quietos){const [i,j]=k.split(',').map(Number),L=LOTES[i][j],[x0,y0]=pant(L.a*8+8,L.b*4+ALTO);if(x0<-99||y0<-99||x0>W+99||y0>H+99)continue;
+  LUGARES.slice(0,quietos[k].length).map(([u,v],n)=>[u,v,quietos[k][n]]).sort((a,b)=>a[0]+a[1]-b[0]-b[1]).forEach(([u,v,t])=>{const x=x0+(u-v)*z,y=y0+(u+v)/2*z,K=z*MUN*(t=='bom'?.5:.6);g.globalAlpha=.8;avionEn(S.sec[i].o,t,x,y,K,1,2,0);g.globalAlpha=1;avionEn(S.sec[i].o,t,x,y,K,1,2)})}
+ for(const p of l){const {u}=p,si=ts.includes(u.id),m=destinoAv(u);if(si){ova(sede(u),radio(u),'#ffc93c',2);if(!vuela(u)){const [x,y]=[p.x,p.sy];g.beginPath();g.ellipse(x,y,Math.max(24,27*z),Math.max(12,14*z),0,0,7);g.strokeStyle='#10303d';g.lineWidth=5;g.stroke();g.strokeStyle='#ffc93c';g.lineWidth=3;g.stroke()}}
+  const o=u.orden;if(u.o=='a'&&o&&o.t=='patrullar')ova(o,ZONA_P,si?'#ffc93c':'#9fc4ff',si?2:1,si?'#ffc93c1f':0);
+  if(u.o=='a'&&m){const a=donde(u),b=[m.a*8+8,m.b*4+4+ALTO];if(!(m.av&&vuela(m)&&u.fase=='zona'))punteada([a,b],si);if(o&&u.fase=='vuelta'&&si&&o.t!='base'){const d=o.id!=null?ej(o.id):o;if(d)punteada([b,[d.a*8+8,d.b*4+4+ALTO]],0)}}
+  if(vuela(u)){const h=alto(u),K=escAv()*(u.u.bom?1:.95),rb=Math.round(u.rb)&7;g.globalAlpha=.85;for(const [x,y] of formacion(u,rb))avionEn(u.o,tipoAv(u),p.x+x*K+h*12*Math.max(1,z*.7),p.sy+y*K,K*(1-h*.12),rb,0,0);g.globalAlpha=1;
+   if(si){g.beginPath();g.ellipse(p.x,p.sy,16,8,0,0,7);g.strokeStyle='#10303d';g.lineWidth=5;g.stroke();g.strokeStyle='#ffc93c';g.lineWidth=3;g.stroke()}}}}
+/* después de las tropas: en vuelo, tiros, bombas y derribados */
+function avionesArriba(l){const z=cam.z,R=Math.max(1.2,z),calmo=CALMO.matches,vivo=enJuego(),K0=escAv();
+ const raya=(a,b,n,q)=>{for(let k=0;k<n;k++){const h=(T*3.1+k/n)%1,p=h=>[a[0]+(b[0]-a[0])*h,a[1]+(b[1]-a[1])*h];g.strokeStyle=q;g.lineWidth=Math.max(1.5,z*.6);g.beginPath();g.moveTo(...p(Math.max(0,h-.12)));g.lineTo(...p(h));g.stroke()}};
+ if(vivo)for(const u of S.ej){const c=u.u.aae&&cielo(u);if(!c)continue;const b=enAire(c),a=pant(...donde(u));if(!abierta)raya([a[0],a[1]-14],b,3,'#fff3b0');
+  for(let k=0;k<4;k++){const f=(T*1.7+k/4+u.id*.3)%1,n=T*1.7+k/4|0,x=b[0]+(azarT(n,k,94)-.5)*46*K0*1.6,y=b[1]+(azarT(n,k,95)-.5)*32*K0*1.6;if(f<.12)humo(x,y,4*R,'#ffd36a');else humo(x,y,(3+f*4)*R,`rgba(58,58,62,${.7*(1-f)})`)}}
+ for(const p of l){const {u}=p,t=tipoAv(u);if(!vuela(u))continue;const rb=Math.round(u.rb)&7,K=K0*(t=='bom'?1:.95),v=calmo||!vivo?0:Math.floor(T*14)&1,mal=vida(u)<.62,w=u.rb*Math.PI/4,dx=Math.cos(w)*1.41,dy=Math.sin(w)*.707;
+  for(const [x,y] of formacion(u,rb)){const X=p.x+x*K,Y=p.y+y*K+(calmo?0:Math.sin(T*2.2+u.id+x)*1.2*K);
+   if(mal)for(let k=0;k<6;k++){const f=(k+(calmo?0:T*4%1))/6;humo(X-dx*(12+f*44)*K,Y-dy*(12+f*44)*K-6*K-f*5*K,(2.5+f*6)*K,`rgba(52,50,50,${.6*(1-f)})`)}
+   const c=avionEn(u.o,t,X,Y,K,rb,v);if(t=='caz'&&vivo&&ahora()-u.tir<=1){const e=BLANCO.get(u);if(e&&ej(e.id)==e){const b=enAire(e),m=c.boca[Math.floor(T*12)%2],k=K*(K*dpr<.7?2:1);raya([X+m[0]*k,Y+m[1]*k],b,2,'#ffe98a');if(Math.floor(T*15)%2)humo(X+m[0]*k,Y+m[1]*k,2.4*K,'#ffe98a')}}}}
+ while(BOMBAS.length&&T-BOMBAS[0].T>2.4)BOMBAS.shift();while(CAIDAS.length&&T-CAIDAS[0].T>3)CAIDAS.shift();
+ for(const b of BOMBAS){const [X,Y]=pant(b.p.a*8+8,b.p.b*4+4+ALTO),[x,y]=pant(b.v[0]*8+8,b.v[1]*4+4+ALTO),h0=vueloH(b.k);for(let k=0;k<b.n;k++){const s=T-b.T-k*.09;if(s<0)continue;const A=X+(azarT(k,b.v[0]*9|0,96)-.5)*46*z,B=Y+(azarT(k,b.v[1]*9|0,97)-.5)*22*z;
+   if(b.k=='caz'){if(s<.4)raya([x,y-h0],[A,B],1,'#ffe98a');else if(s<.8)humo(A,B,(2+s*4)*R,`rgba(206,192,164,${.8-s})`);continue}
+   if(s<.5){const f=s/.5,px=x+(A-x)*f,py=y-h0+(B-y+h0)*f*f;g.fillStyle='#1b1d1f';g.fillRect(px-1.4*R,py-2.6*R,2.8*R,5.2*R);g.fillStyle='#f2c230';g.fillRect(px-1.4*R,py-1.4*R,2.8*R,R);g.fillStyle='#10303d55';g.beginPath();g.ellipse(A,B,3*R,1.5*R,0,0,7);g.fill()}
+   else if(s<1.6)impacto(A,B,(s-.5)/1.1,7*R)}}
+ for(const c of CAIDAS){const s=T-c.T;if(s<0)continue;const f=Math.min(1,s/1.3),w=c.rb*Math.PI/4,a=c.a+Math.cos(w)*26*f,b=c.b+Math.sin(w)*26*f,[X,Y]=pant(a*8+8,b*4+4+ALTO),h=vueloH(c.t)*(1-f*f),K=K0;if(X<-99||Y<-99||X>W+99||Y>H+99)continue;
+  if(f<1){for(let k=1;k<9;k++){const q=Math.max(0,f-k*.045),[x,y]=pant((c.a+Math.cos(w)*26*q)*8+8,(c.b+Math.sin(w)*26*q)*4+4+ALTO);humo(x,y-vueloH(c.t)*(1-q*q),(3+k*1.1)*K*1.5,k<3?`rgba(255,150,46,${.8-k*.2})`:`rgba(48,46,46,${.62-k*.06})`)}
+   avionEn(c.o,c.t,X,Y,K,0+Math.round(c.rb+(calmo?0:f*3))&7,0,0);avionEn(c.o,c.t,X,Y-h,K,Math.round(c.rb+(calmo?0:f*3))&7,1);humo(X,Y-h-6*K,5*K,'#ff9d2e');humo(X,Y-h-7*K,2.6*K,'#ffe98a')}
+  else if(s<2.6){const i=abajoDe({a,b}),agua=TT[i]==0||TT[i]==255;if(agua)for(let k=0;k<3;k++){const q=(s-1.3)/1.3-k*.15;if(q>0){g.strokeStyle=`rgba(233,251,246,${.8*(1-q)})`;g.lineWidth=2;g.beginPath();g.ellipse(X,Y,(5+q*24)*R,(2.5+q*12)*R,0,0,7);g.stroke()}}else impacto(X,Y,(s-1.3)/1.3,8*R)}}}
 /* qué edificio o casa se toca: el de más adelante. -1 si es el piso, -2 si es una casa o un contenedor */
 function edificioEn(x,y){const [X,Y]=aBase(x,y);for(let b=Math.min(NB-1,Math.ceil((Y-ALTO)/4)+11);b>=Math.max(0,((Y-ALTO)/4|0)-2);b--)for(let a=Math.ceil((X-16)/8);a*8<=X;a++){const i=b*NA+a,t=ALTA[i];if((a+b)%2||a<0||a>=NA||!t)continue;const k=Math.abs(a*8+8-X)/2;if(Y>=b*4+ALTO-t+k&&Y<=b*4+8+ALTO-k)return GR[i]>=0?GR[i]:-2}return -1}
 function dibujar(){
@@ -1219,12 +1395,12 @@ function dibujar(){
  // punto de reunión de los edificios del sector abierto
  if(vista=='sector'&&S.sec[sel].o=='a')S.sec[sel].ob.forEach((b,k)=>{if(!b||b.reu==null)return;punteada([aMapa(ix(medio(LOTES[sel][k]))),aMapa(b.reu)],1);const [x,y]=pant(...aMapa(b.reu));g.fillStyle='#10303d';g.fillRect(x-2,y-16*e,4,16*e);g.fillStyle='#ffc93c';g.fillRect(x+2,y-16*e,9*e,6*e)});
  if(abierta||desp){const pila={};for(const u of S.ej){const k=ix(u),n=pila[k]=(pila[k]??-1)+1,[x,y]=pant(...donde(u)),m=100*z;if(u.ed==null&&x>-m&&y>-m&&x<W+m&&y<H+m)desplegar(u,dt,n)}}
- const lug=ubicar();
+ const lug=ubicar(),lugAv=ubicarAv();avionesAbajo(lugAv,punteada);
  for(const p of lug)if(ts.includes(p.u.id)){alcances(p.u);if(p.u.ed!=null)continue;const [ex,ey]=p.pts?pant(...donde(p.u)):[p.x,p.y],oval=(a,q,w)=>{g.beginPath();g.ellipse(ex,ey,a,a/2,0,0,7);g.strokeStyle='#10303d';g.lineWidth=w+2;g.stroke();g.strokeStyle=q;g.lineWidth=w;g.stroke()};
   if(p.pts)continue;g.fillStyle='#ffc93c55';oval(cl(p.w*.8,16,60),'#ffc93c',3);g.fill()}
  if(abierta||desp)desplegadas(lug);
  for(const p of lug){const {u}=p,x=p.pts?p.fx:p.x,y=p.pts?p.fy:p.y;if(p.pts&&desp==1||fuera(x,y)||u.ed!=null)continue;g.globalAlpha=p.pts?1-desp:1;const pel=peleando(u),q=pel&&!u.mov?enFrente(u):null;
-  const figs=()=>gente(p.fig,x,y,u.o,u.mov?'c':ahora()-u.tir<=1?'f':'q',rumbo(u,q||(u.ruta.length?pto(u.ruta[Math.min(3,u.ruta.length-1)]):null)),u);figs();
+  const figs=()=>gente(p.fig,x,y,u.o,u.mov?'c':ahora()-u.tir<=1||cielo(u)?'f':'q',rumbo(u,q||(u.ruta.length?pto(u.ruta[Math.min(3,u.ruta.length-1)]):null)),u);figs();
   if(z>.9){const l=new Set(),[X,Y]=aBase(x,y);const oc=tapan(X,Y,p.fig.reduce((n,t)=>n+ancho(t),0)*e/z,14*e/z,l,1);for(const i of[...l].sort((a,b)=>a-b))pegar(trozo(i));if(oc){g.save();silueta();g.shadowColor=col(u.o);g.globalAlpha*=.6;figs();g.restore()}}
   if(pel&&Math.floor(T*4+u.id)%2){const k=1.6*e,X=x+(q&&q.a<u.a?-1:1)*(p.pts?30:p.w),Y=y-9*e;g.fillStyle='#f06a24';g.fillRect(X-k*1.5,Y-k*1.5,k*3,k*3);g.fillStyle='#ffe27a';g.fillRect(X-k*.5,Y-k*2.5,k,k*5);g.fillRect(X-k*2.5,Y-k*.5,k*5,k)}}
  g.globalAlpha=1;
@@ -1232,13 +1408,16 @@ function dibujar(){
   if(VISTO[u.ed]<3&&enJuego()&&ahora()-u.tir<=1)for(let n=0;n<Math.min(4,total(u));n++){const E=EDI[u.ed],w=T*2.6+n*.37,j=E.v[azarT(u.id+n,w|0,43)*E.v.length|0];if(w%1>.2)continue;const [X,Y]=pant(j%NA*8+4+n*2.6,(j/NA|0)*4+6+ALTO-3-(n%Math.max(1,E.n))*7),q=Math.max(1.6,z);g.fillStyle='#ff9d2e';g.fillRect(X-2*q,Y-q,4*q,2*q);g.fillStyle='#ffe98a';g.fillRect(X-q,Y-q*.5,2*q,q)}}
  for(const p of lug){const {u}=p,k=p.pts?desp:0,x=p.pts?p.fx+(p.cx-p.fx)*k:p.x,y=p.pts?p.fy-15*e-31+(p.cy-p.fy+15*e+31)*k:p.y-15*e-31;if(x<-80||x>W+80||y<-60||y>H+60)continue;
   p.g=[x,y];cartel(u,x,y,1-.28*k);if(k==1&&enJuego()&&peleando(u)&&Math.floor(T*4+u.id)%2){const X=x+28,Y=y+8;g.fillStyle='#f06a24';g.fillRect(X-3,Y-3,6,6);g.fillStyle='#ffe27a';g.fillRect(X-1,Y-5,2,10);g.fillRect(X-5,Y-1,10,2)}}
- for(const p of lug)if(p.g)globito(p.u,...p.g);
+ avionesArriba(lugAv);for(const p of lugAv){if(p.x<-80||p.x>W+80||p.cy<-60||p.cy>H+60||p.u.o=='r'&&!vuela(p.u)&&z<.6)continue;p.g=[p.x,p.cy];cartel(p.u,p.x,p.cy,1-.28*desp)}
+ for(const p of[...lug,...lugAv])if(p.g)globito(p.u,...p.g);
  // proyectiles de los que tiran de lejos
  for(const u of S.ej){const l=LEJOS.get(u);if(!l||ahora()-l[1]>1||ej(l[0].id)!=l[0])continue;const [x,y]=pant(...donde(u)),[X,Y]=pant(...donde(l[0]));for(let k=0;k<2;k++){const f=(T*.7+u.id*.37+k/2)%1,n=T*.7+u.id*.37+k/2|0;if(u.u.art&&f<.8)impacto(X+(azarT(u.id,n,92)-.5)*22*z,Y+(azarT(u.id,n,93)-.5)*11*z,f/.8,6.5*Math.max(1.2,z));const a=x+(X-x)*f,b=y+(Y-y)*f-8*e-Math.sin(f*Math.PI)*Math.min(90,Math.hypot(X-x,Y-y)*.35);for(let q=1;q<4;q++){const c=Math.max(0,f-q*.035);g.fillStyle=`rgba(240,238,228,${.7-q*.18})`;g.fillRect(x+(X-x)*c-2,y+(Y-y)*c-8*e-Math.sin(c*Math.PI)*Math.min(90,Math.hypot(X-x,Y-y)*.35)-2,4,4)}
   g.fillStyle='#fffbe8';g.fillRect(a-3,b-3,6,6);g.fillStyle='#10202a';g.fillRect(a-2,b-2,4,4);
   if(f>.93&&!u.u.art){const w=(f-.9)*90*Math.max(1,z*.5);g.fillStyle='#ff9d2e';g.fillRect(X-w/2,Y-w*.7,w,w*.7);g.fillStyle='#ffe98a';g.fillRect(X-w/4,Y-w*.45,w/2,w*.4)}}}
  for(const u of S.ej)if(ts.includes(u.id)&&u.ruta.length)tiempo(destino(u),llega(u));
+ for(const v of S.av){const m=ts.includes(v.id)&&v.fase!='zona'&&destinoAv(v);if(m)tiempo(abajoDe(m),dist(v,m)/vel(v))}
  if(arr){const u=ej(arr.ids[0]);if(!u){arr=null;return}
+  if(u.av){const [X,Y]=aBase(arr.x??0,arr.y??0),p={a:(X-8)/8,b:(Y-4-ALTO)/4},si=arr.x!=null&&dist(sede(u),p)<=radio(u),v=arr.x!=null&&objetivoEn(arr.x,arr.y,arr.ids).find(v=>v.o=='r');if(arr.x==null)return;punteada([donde(u),[X,Y]],si);if(si)tiempo(abajoDe(p),dist(u,p)/vel(u));g.beginPath();g.arc(arr.x,arr.y,24,0,7);g.strokeStyle=si?v?RO:'#ffc93c':'#10303d';g.lineWidth=4;g.stroke();return}
   const v=objetivoEn(arr.x,arr.y,arr.ids)[0],i=v?ix(v):casillero(arr.x,arr.y);if(i!==arr.i){arr.i=i;arr.ruta=i==null?null:camino(ix(u),i)}
   if(arr.ruta){punteada([donde(u),...arr.ruta.map(aMapa)],1);if(arr.ruta.length)tiempo(i,arr.ruta.length/vel(u))}
   g.beginPath();g.arc(arr.x,arr.y,24,0,7);g.strokeStyle=arr.ruta?v&&v.o=='r'?RO:'#ffc93c':'#10303d';g.lineWidth=4;g.stroke()}
@@ -1251,16 +1430,17 @@ const dedos=new Map();let movio=false,pel=null;
 const zoomEn=(z,x,y)=>{const wx=(x-W/2)/cam.z+cam.x,wy=(y-H/2)/cam.z+cam.y;cam.z=cl(z,zmin(),4);cam.x=wx-(x-W/2)/cam.z;cam.y=wy-(y-H/2)/cam.z;limitar(cam)};
 /* fijar: edificio {i,k} que espera su punto de reunión. partir: cuántas de cada tipo se separan, o 0.
    ts: tropas elegidas. sumando: cada toque agrega otra. elige: lista cuando hay varias encimadas. arr: ruta que se está arrastrando */
-let ts=[],sumando=false,elige=null,partir=0,fijar=null,arr=null,propia=null,espLarga;
-function soltarSel(){ts=[];sumando=false;elige=null;partir=0;arr=null;fijar=null}
+let ts=[],sumando=false,elige=null,partir=0,fijar=null,arr=null,propia=null,espLarga,gesto='';     // gesto: qué hacen los aviones elegidos al tocar el suelo. Vacío: los cazas patrullan y los bombarderos atacan
+const mismos=u=>!ts.length||!ej(ts[0])||!ej(ts[0]).av==!u.av;         // aviones y tropas de tierra no se eligen juntos
+function soltarSel(){gesto='';ts=[];sumando=false;elige=null;partir=0;arr=null;fijar=null}
 const cortarToque=()=>{clearTimeout(espLarga);arr=null};
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);dedos.set(e.pointerId,[e.offsetX,e.offsetY,e.offsetX,e.offsetY]);pel=null;meta=null;cortarToque();if(dedos.size>1){propia=null;return}
  movio=false;const l=S&&!espera&&!fijar?tocadas(e.offsetX,e.offsetY).filter(u=>u.o=='a'):[];propia=l.find(u=>ts.includes(u.id))||l[0]||null;
- if(propia)espLarga=setTimeout(()=>{movio='largo';dedo=false;vista='';sel=-1;sumando=true;const n=l.filter(u=>!ts.includes(u.id));if(n.length>1)elige={ids:n.map(u=>u.id),op:'sumar'};else if(n[0])ts.push(n[0].id);hud()},450)});
+ if(propia)espLarga=setTimeout(()=>{movio='largo';dedo=false;vista='';sel=-1;sumando=true;if(ts.length&&!l.some(mismos))soltarSel(),sumando=true;const n=l.filter(u=>!ts.includes(u.id)&&mismos(u)&&!u.av==!(ts.length?ej(ts[0]):l[0]).av);if(n.length>1)elige={ids:n.map(u=>u.id),op:'sumar'};else if(n[0])ts.push(n[0].id);hud()},450)});
 cv.addEventListener('pointermove',e=>{const d=dedos.get(e.pointerId);if(!d)return;const ax=d[0],ay=d[1];d[0]=e.offsetX;d[1]=e.offsetY;
  if(dedos.size==1){if(movio!==true){if(Math.hypot(d[0]-d[2],d[1]-d[3])<8)return;movio=true;clearTimeout(espLarga);
-   if(propia&&ej(propia.id)){elige=null;partir=0;vista='';sel=-1;if(!ts.includes(propia.id)){ts=[propia.id];sumando=false}arr={ids:[propia.id,...ts.filter(i=>i!=propia.id)]};dedo=false;hud()}}
+   if(propia&&ej(propia.id)){elige=null;partir=0;vista='';sel=-1;if(!ts.includes(propia.id)){soltarSel();ts=[propia.id]}arr={ids:[propia.id,...ts.filter(i=>i!=propia.id)]};dedo=false;hud()}}
   if(arr){arr.x=d[0];arr.y=d[1]}else{cam.x-=(d[0]-ax)/cam.z;cam.y-=(d[1]-ay)/cam.z;limitar(cam)}}
  else{movio=true;const [A,B]=[...dedos.values()],q=Math.hypot(A[0]-B[0],A[1]-B[1]),x=(A[0]+B[0])/2,y=(A[1]+B[1])/2;if(pel){cam.x-=(x-pel[1])/cam.z;cam.y-=(y-pel[2])/cam.z;zoomEn(cam.z*q/pel[0],x,y)}pel=[q,x,y]}});
 for(const t of['pointerup','pointercancel'])cv.addEventListener(t,e=>{const d=dedos.get(e.pointerId),a=arr;dedos.delete(e.pointerId);pel=null;cortarToque();if(!d||t!='pointerup')return;
@@ -1275,9 +1455,17 @@ function sectorEn(x,y){const m=banderaEn(x,y);if(m>=0)return m;const [A,B]=enMap
 /* casillero para mandar una tropa: la bandera si está cerca; si es agua, la tierra más próxima */
 function casillero(x,y){const m=banderaEn(x,y);if(m>=0)return ix(CEN[m]);const [A,B]=enMapa(x,y),p={a:A,b:B},c=CEN.find(c=>dist(c,p)<=4);if(c)return ix(c);
  let r=null,d=99;for(let j=-12;j<=12;j++)for(let i=-12;i<=12;i++){const a=A+i,b=B+j,k=b*NA+a;if((a+b)%2==0&&en(a,b)&&PISA[k]&&ISLA[k]==ISLA[ix(CEN[HQ])]){const q=dist({a,b},p)+(PISA[k]>2.5?1:0);if(q<d){d=q;r=k}}}return r}
-const objetivoEn=(x,y,ids)=>tocadas(x,y).filter(u=>!ids.includes(u.id));
+const objetivoEn=(x,y,ids)=>tocadas(x,y).filter(u=>!ids.includes(u.id)&&(!u.av||ej(ids[0])?.av));      // las de tierra no reciben órdenes contra aviones: la antiaérea les tira sola
 const ordenDada=t=>{guardar();aviso(t+(S.vel?'':'. Sacá la pausa para que avancen'))};
-function ordenar(x,y,ids){const l=objetivoEn(x,y,ids);if(l.length>1){elige={ids:l.map(u=>u.id),op:'orden',de:ids};return}if(l.length)return contra(l[0],ids);
+/* órdenes a los aviones: un rojo es atacarlo, una base propia es mudarse (la suya, volver) y el suelo es patrullar o atacar ese punto */
+const baseEn=(x,y)=>basesDe('a').find(b=>{const p=pista(...b),[X,Y]=pant(...aMapa(ix(p)));return Math.abs(X-x)<=Math.max(22,24*cam.z)&&y<=Y+Math.max(22,13*cam.z)&&y>=Y-Math.max(22,24*cam.z)});
+const alSuelo=v=>gesto||(tipoAv(v)=='caz'?'patrullar':'atacar');
+function ordenarAv(x,y,ids){const l=objetivoEn(x,y,ids).filter(u=>u.o=='r'),b=baseEn(x,y);
+ if(b&&!l.length){const otra=S.av.find(w=>w.o=='a'&&!vuela(w)&&enBase(w,...b)&&!ids.includes(w.id));if(otra&&ids.every(i=>enBase(ej(i),...b)&&!vuela(ej(i)))){soltarSel();ts=[otra.id];return}return darAv(ids,()=>({t:'base',i:b[0],k:b[1]}),v=>enBase(v,...b)?'Vuelven a su base':`Se mudan a la base de ${NOMBRES[b[0]]}`)}
+ if(l.length>1){elige={ids:l.map(u=>u.id),op:'orden',de:ids};return}if(l.length)return contra(l[0],ids);
+ const [X,Y]=aBase(x,y),p={a:cl((X-8)/8,0,NA-1),b:cl((Y-4-ALTO)/4,0,NB-1)},z=ZZ[abajoDe(p)],en=z<0?'el mar':NOMBRES[z];darAv(ids,v=>({t:alSuelo(v),...p}),v=>alSuelo(v)=='patrullar'?`Van a patrullar ${en}`:`Van a atacar en ${en}`)}
+function darAv(ids,q,x){let mal='',bien=null;for(const v of ids.map(ej))if(v){const e=mandarAv(v,q(v));if(e)mal=e;else bien=v}if(bien)ordenDada(x(bien)+(mal?'. Algunos no: '+mal.toLowerCase():''));else if(mal)aviso(mal)}
+function ordenar(x,y,ids){if(ej(ids[0])?.av)return ordenarAv(x,y,ids);const l=objetivoEn(x,y,ids);if(l.length>1){elige={ids:l.map(u=>u.id),op:'orden',de:ids};return}if(l.length)return contra(l[0],ids);
  const k=banderaEn(x,y)<0?edificioEn(x,y):-1;if(k>=0&&EDI[k].cap)return aEdificio(k,ids);
  const i=casillero(x,y);if(i==null)return aviso('Ahí no llegan');const z=ZZ[i],s=S.sec[z];if(S.tregua&&s.o=='r')return aviso('Hay alto el fuego');
  if(!ids.map(ej).filter(u=>u&&ir(u,i,{t:'mover'})).length)return aviso('Ahí no llegan');
@@ -1287,20 +1475,21 @@ function aEdificio(k,ids){const E=EDI[k],l=ids.map(ej).filter(Boolean),en=NOMBRE
  const mal=ruina(k)>1,n=d&&!ids.includes(d.id)?total(d):0,lleno=n>=E.cap,entra=l.some(conPie)&&!mal&&!lleno;
  if(!l.filter(u=>ir(u,puerta(k,u),entra&&conPie(u)?{t:'ocupar',ed:k}:{t:'mover'})).length)return aviso('Ahí no llegan');
  ordenDada(mal?'Está en ruinas: van al lado':lleno?'Está lleno: van al lado':!entra?'Los vehículos no entran: van al lado':l.every(aPie)?`A meterse en un edificio de ${en}. Entran ${E.cap-n}`:`Los de a pie se meten en un edificio de ${en}; los vehículos esperan al lado`)}
-function contra(v,ids){if(v.o=='a'&&v.ed!=null)return aEdificio(v.ed,ids);if(v.o=='r'&&S.tregua)return aviso('Hay alto el fuego');const t=v.o=='r'?'atacar':'unir';
+function contra(v,ids){if(ej(ids[0])?.av)return darAv(ids,()=>({t:'atacar',id:v.id}),()=>v.av?'¡A derribarlos!':`¡A atacar en ${NOMBRES[sector(v)]}!`);if(v.o=='a'&&v.ed!=null)return aEdificio(v.ed,ids);if(v.o=='r'&&S.tregua)return aviso('Hay alto el fuego');const t=v.o=='r'?'atacar':'unir';
  if(!ids.map(ej).filter(u=>u&&u!=v&&ir(u,ix(v),{t,id:v.id})).length)return aviso('Ahí no llegan');
  ordenDada(t=='atacar'?`¡A atacar en ${NOMBRES[sector(v)]}!`:'Van a unirse')}
-function tocar(x,y){if(!S||espera)return;dedo=false;if(fijar)return fijarEn(casillero(x,y));elige=null;partir=0;const l=tocadas(x,y),mias=l.filter(u=>u.o=='a');
- if(ts.length&&!sumando){if(l.length&&!objetivoEn(x,y,ts).length)soltarSel();else ordenar(x,y,ts)}
+function tocar(x,y){if(!S||espera)return;dedo=false;if(fijar)return fijarEn(casillero(x,y));elige=null;partir=0;const l=tocadas(x,y),mias=l.filter(u=>u.o=='a'&&(!sumando||mismos(u)));
+ if(ts.length&&!sumando){if(l.some(u=>ts.includes(u.id))&&!objetivoEn(x,y,ts).length)soltarSel();else ordenar(x,y,ts)}
  else if(mias.length){vista='';sel=-1;if(mias.length>1)elige={ids:mias.map(u=>u.id),op:sumando?'sumar':'elegir'};else escoger(mias[0].id,sumando?'sumar':'elegir')}
  else if(ts.length)ordenar(x,y,ts),sumando=!!elige;
- else if(l.length)aviso(`Rojos en ${NOMBRES[sector(l[0])]}: ${compo(juntos(l))}. Elegí una tropa tuya para atacarlos`);
+ else if(l.length&&l[0].av)aviso(`Aviones rojos: ${compo(l[0].u)}. Les tiran los cazas y la antiaérea`);
+  else if(l.length)aviso(`Rojos en ${NOMBRES[sector(l[0])]}: ${compo(juntos(l))}. Elegí una tropa tuya para atacarlos`);
  else{const m=sectorEn(x,y);if(m<0||(m==sel&&vista=='sector')){vista='';sel=-1}else{sel=m;vista='sector';$('hoja').scrollTop=0}}
  hud();if(vista=='sector')irA(sel,Math.max(cam.z,.7));
- else if(l.length&&ts.length){const p=ubicar().find(p=>p.u.id==ts[0]),tapa=p?p.y+24-(H-abajo()):0;if(tapa>0)meta=limitar({...cam,y:cam.y+tapa/cam.z})}}   // que la barra no tape la tropa
+ else if(l.length&&ts.length){const p=[...ubicar(),...ubicarAv()].find(p=>p.u.id==ts[0]),tapa=p?p.y+24-(H-abajo()):0;if(tapa>0)meta=limitar({...cam,y:cam.y+tapa/cam.z})}}   // que la barra no tape la tropa
 function fijarEn(c){const {i,k}=fijar,b=S.sec[i].ob[k];if(c==null||S.sec[ZZ[c]].o!='a')return aviso('Elegí un lugar en un sector tuyo');
  fijar=null;if(b){b.reu=c;sel=i;vista='sector';ordenDada(`Las unidades nuevas van a ${NOMBRES[ZZ[c]]}`)}hud()}
-function escoger(id,op,de=ts){if(!ej(id))return;if(op=='elegir')ts=[id];else if(op=='sumar')ts=ts.includes(id)?ts.filter(i=>i!=id):[...ts,id];else contra(ej(id),de)}
+function escoger(id,op,de=ts){if(!ej(id))return;if(op=='elegir'){gesto='';ts=[id]}else if(op=='sumar')ts=ts.includes(id)?ts.filter(i=>i!=id):[...ts,id];else contra(ej(id),de)}
 
 /* ===================== INTERFAZ ===================== */
 const pl=n=>(n<0?'−$':'$')+Math.abs(Math.round(n)), sg=(n,d=1)=>(n<0?'−':'+')+Math.abs(n).toFixed(d).replace('.',',');
@@ -1322,30 +1511,39 @@ function hud(){
 /* el progreso se actualiza sin rehacer la hoja */
 function avances(){document.querySelectorAll('#hoja [data-f]').forEach(e=>{const b=S.sec[sel].ob[e.dataset.f];if(!b||!b.cola.length)return;const q=UNID[b.cola[0]];e.querySelector('u').style.width=b.f*100+'%';e.nextElementSibling.textContent=`${q.n}: lista en ${dias((1-b.f)*q.dias/RITMO[b.l])}. Tocá una para cancelarla y recuperar la plata.`})}
 const unid=n=>n+(n==1?' unidad':' unidades'),compo=m=>tipos(m).map(t=>`${m[t]} ${m[t]==1?UNID[t].s:UNID[t].p}`).join(', '),pct=v=>Math.max(1,Math.round(v*100))+'%';
-function estado(u){const q=u.orden,i=ZZ[destino(u)],s=S.sec[sector(u)],en=NOMBRES[sector(u)];
+function estadoAv(v){const q=v.orden,en=NOMBRES[v.base[0]],m=q&&(q.id!=null?ej(q.id):q),z=m&&m.a!=null?ZZ[abajoDe(m)]:-1,d=z<0?'el mar':NOMBRES[z],p=destinoAv(v),en2=p?dias(dist(v,p)/vel(v)):'';
+ if(!vuela(v))return v.carga<1?`Cargando en la base de ${en}, ${dias((1-v.carga)*CARGAN)}${q?'. Después vuelve a salir':''}`:q?'Está por despegar':`En la base de ${en}, listos para salir`;
+ if(v.fase=='vuelta')return`Vuelve a la base de ${en}, llega en ${en2}${q?'. Carga y sale otra vez':''}`;if(v.fase=='muda')return`Se muda a la base de ${NOMBRES[q.i]}, llega en ${en2}`;
+ if(v.plan&&v.plan.x)return v.plan.x;if(v.fase=='zona')return`Patrullando ${d}. Vuelve a cargar en ${dias(v.nafta)}`;return q.t=='patrullar'?`Va a patrullar ${d}, llega en ${en2}`:m.av?'Persigue aviones rojos':`Va a atacar en ${d}, llega en ${en2}`}
+const destinoAv=v=>{const q=v.orden;return v.fase=='vuelta'||!q?vuela(v)?sede(v):null:q.t=='base'?pista(q.i,q.k):q.id!=null?ej(q.id):q};
+function estado(u){if(u.av)return estadoAv(u);const q=u.orden,i=ZZ[destino(u)],s=S.sec[sector(u)],en=NOMBRES[sector(u)];
  if(q&&q.ia&&u.plan&&u.plan.x)return`${u.plan.x}${u.ruta.length?'. Llega en '+dias(llega(u)):''}`;
  if(q&&q.t=='ocupar')return`Va a meterse en un edificio de ${NOMBRES[i]}, llega en ${dias(llega(u))}`;
  if(q&&q.t=='atacar'&&soloArt(u)&&ej(q.id)&&dist(u,ej(q.id))<=tope(u)&&ahora()-u.tir>5)return loVen(u.o,ej(q.id))?'Está girando para apuntar':'Está a tiro, pero nadie ve el blanco. Acercá otra tropa que lo tenga a la vista';
  if(u.ed!=null)return`Adentro de un edificio de ${en}${ruina(u.ed)?', ya dañado':''}. Recibe ${ruina(u.ed)?'40':'55'}% menos de daño${peleando(u)?' y tira por las ventanas':''}`;
  if(q&&q.t=='retirar')return`Retirándose a ${NOMBRES[i]}, llega en ${dias(llega(u))}`;
  if(peleando(u))return ahora()-u.tir>1?`Le tiran de lejos en ${en} y no llega a responder`:u.u.art&&cercanos(u,CERCA).length?`Peleando en ${en}. Con el enemigo encima, la artillería pega la mitad`:u.plan&&u.plan.t=='aguantar'?u.plan.x:`Peleando en ${en}`+(ahora()-u.cub<PASOS/3?'. A cubierto: recibe menos daño':ahora()-u.tir>1&&tipos(u.u).some(t=>ARMA[t])?'. Está girando el arma':'');
+ if(cielo(u))return`Le tira a los aviones en ${en}`;if(ahora()-u.aire<PASOS/2)return`La bombardean en ${en}${u.u.aae?'':' y no tiene antiaérea'}`;
  if(u.ruta.length)return(q&&q.t=='atacar'?`Va a atacar en ${NOMBRES[i]}`:q&&q.t=='unir'?'Va a unirse a otra tropa':`Va a ${NOMBRES[i]}`)+`, llega en ${dias(llega(u))}`;
  if(s.o=='r'&&!S.tregua&&u.sola&&u.modo=='auto')return`Quieta en ${en}. En Automático no toma sectores: mandala vos a la bandera`;
  if(s.o=='r'&&!S.tregua)return dist(u,CEN[sector(u)])>1?`Quieta en ${en}. Se toma desde la bandera`:`Hay rojos cerca: todavía no se puede tomar ${en}`;
  return`Quieta en ${en}`+(u.modo=='mantener'?'. No se mueve sola':u.plan&&u.plan.x?'. '+u.plan.x:'')}
 function barra(){const l=ts.map(ej),c=juntos(l),hp=juntos(l,'hp'),n=suma(c),v=suma(hp)/vidaMax(c),uno=l.length==1,m=l.every(u=>u.modo==l[0].modo)?MODOS[l[0].modo][0]:'Varios';
- return`<div class="cab"><div>${uno?'':l.length+' tropas: '}${unid(n)} · vida ${pct(v)}<span class="vida"><u style="width:${v*100}%"></u></span><span class="tipos">${tipos(c).map((t,_,q)=>`<span title="${UNID[t].n}" aria-label="${c[t]} ${c[t]==1?UNID[t].s:UNID[t].p}">${img(t)} ${c[t]} ${q.length>2?'':c[t]==1?UNID[t].s:UNID[t].p} <small>${pct(hp[t]/c[t]/UNID[t].vida)}</small></span>`).join('')}</span><span class="sub">${sumando?'Tocá otras tropas para sumarlas, o el destino':uno?estado(l[0]):'Tocá el destino para mandarlas juntas'}</span></div><button data-a="nosel" aria-label="Soltar la tropa">X</button></div>
- <div class="bot"><button data-a="parar">${l.every(u=>u.ed!=null)?'Salir':'Parar'}</button>${uno?`<button data-a="dividir" ${n<2?'disabled':''}>Dividir</button>`:'<button data-a="unir">Unir</button>'}<button data-a="retirar">Retirarse</button><button data-a="modo" aria-label="Modo: ${m}">Modo<small class="sub">${m}</small></button></div>`}
-const lista=()=>`<div class="cab"><div>${elige.op=='orden'?'Hay varias. ¿Con cuál?':'Hay varias juntas. ¿Cuál?'}</div><button data-a="nolista" aria-label="Cerrar la lista">X</button></div><div class="lis">${elige.ids.map(ej).map(u=>`<button class="${u.o=='r'?'war':ts.includes(u.id)?'on':''}" data-a="cual-${u.id}">${elige.op=='orden'?u.o=='r'?'Atacar: ':'Unirse a: ':''}${compo(u.u)}${u.o=='r'?' (rojos)':''} · vida ${pct(vida(u))}<br><small>${u.o=='r'?NOMBRES[sector(u)]:estado(u)}</small></button>`).join('')}</div>`;
+ return`<div class="cab"><div>${uno?'':l.length+(l[0].av?' grupos: ':' tropas: ')}${unid(n)} · vida ${pct(v)}<span class="vida"><u style="width:${v*100}%"></u></span><span class="tipos">${tipos(c).map((t,_,q)=>`<span title="${UNID[t].n}" aria-label="${c[t]} ${c[t]==1?UNID[t].s:UNID[t].p}">${img(t)} ${c[t]} ${q.length>2?'':c[t]==1?UNID[t].s:UNID[t].p} <small>${pct(hp[t]/c[t]/UNID[t].vida)}</small></span>`).join('')}</span><span class="sub">${sumando?'Tocá otras tropas para sumarlas, o el destino':uno?estado(l[0])+(l[0].av&&!l[0].orden&&!vuela(l[0])?`. Tocá ${alSuelo(l[0])=='patrullar'?'qué zona patrullan':'qué atacan'}, o un rojo`:''):l[0].av?'Tocá un rojo, el suelo u otra base':'Tocá el destino para mandarlas juntas'}</span></div><button data-a="nosel" aria-label="Soltar la tropa">X</button></div>
+ ${l[0].av?botAv(l,uno,n,m):`<div class="bot"><button data-a="parar">${l.every(u=>u.ed!=null)?'Salir':'Parar'}</button>${uno?`<button data-a="dividir" ${n<2?'disabled':''}>Dividir</button>`:'<button data-a="unir">Unir</button>'}<button data-a="retirar">Retirarse</button><button data-a="modo" aria-label="Modo: ${m}">Modo<small class="sub">${m}</small></button></div>`}`}
+/* los dos primeros botones no dan una orden: eligen qué hace el próximo toque en el suelo */
+function botAv(l,uno,n,m){const s=new Set(l.map(alSuelo)),b=(k,x)=>`<button data-a="suelo-${k}" class="${s.has(k)?'on':''}" aria-pressed="${s.has(k)}">${x}</button>`;
+ return`<div class="bot av2">${b('atacar','Atacar punto')}${b('patrullar','Patrullar zona')}</div><div class="bot av3"><button data-a="parar" ${l.some(v=>v.orden)?'':'disabled'}>${l.some(vuela)?'Volver':'Cancelar'}</button><button data-a="dividir" ${!uno||n<2?'disabled':''}>Dividir</button><button data-a="modo" aria-label="Modo: ${m}">Modo<small class="sub">${m}</small></button></div>`}
+const lista=()=>`<div class="cab"><div>${elige.op=='orden'?'Hay varias. ¿Con cuál?':'Hay varias juntas. ¿Cuál?'}</div><button data-a="nolista" aria-label="Cerrar la lista">X</button></div><div class="lis">${elige.ids.map(ej).map(u=>`<button class="${u.o=='r'?'war':ts.includes(u.id)?'on':''}" data-a="cual-${u.id}">${elige.op=='orden'?u.o=='r'?'Atacar: ':'Unirse a: ':''}${compo(u.u)}${u.o=='r'?' (rojos)':''} · vida ${pct(vida(u))}<br><small>${u.o=='r'?u.av?'En vuelo':NOMBRES[sector(u)]:estado(u)}</small></button>`).join('')}</div>`;
 const cab=(t,x)=>`<div class="top"><div><h2>${t}</h2><p class="sub">${x}</p></div><button data-a="cerrar" aria-label="Cerrar">Cerrar</button></div>`;
 const mejora=b=>Math.round(EDIF[b.b].c*(b.l+.5));
 /* un edificio propio, con su cola si produce. k: qué terreno ocupa */
-function obraHoja(b,k){const e=EDIF[b.b],hq=b.b=='hq',lleno=b.cola.length>=COLA;
+function obraHoja(b,k){const e=EDIF[b.b],hq=b.b=='hq',aer=b.b=='aer',sin=aer&&cupo(sel,k)<1,cola=b.cola.length>=COLA,lleno=cola||sin;
  return`<div class="it"><canvas data-b="${b.b}"></canvas><div>${e.n}${hq?'':', nivel '+b.l}<small>${e.d(b.l)}</small></div>${hq?'<span></span>':b.l<3?`<button data-a="mejorar-${k}" ${S.m<mejora(b)?'disabled':''}>Mejorar $${mejora(b)}</button>`:'<span>Máximo</span>'}</div>`+
  (e.hace?`<div class="acts">${e.hace.map(t=>`<button data-a="enc-${k}.${t}" ${lleno||S.m<UNID[t].c?'disabled':''}>${img(t)} ${UNID[t].n} $${UNID[t].c}<small class="sub">${dias(UNID[t].dias/RITMO[b.l])} · sueldo ${String(UNID[t].sueldo).replace('.',',')}</small></button>`).join('')}</div>
-  ${e.hace.includes('aae')?'<p class="sub">Ojo: la antiaérea pega poco en tierra. Su papel fuerte llega con los aviones, que todavía no están.</p>':''}
-  <div class="cola" data-f="${k}">${[...Array(COLA)].map((_,j)=>b.cola[j]?`<button data-a="can-${k}.${j}" aria-label="Cancelar ${UNID[b.cola[j]].n} y recuperar $${UNID[b.cola[j]].c}">${img(b.cola[j])}${j?'':'<i><u></u></i>'}</button>`:'<span></span>').join('')}</div><p class="sub">${b.cola.length?'':'Cola vacía. Entran hasta '+COLA+'.'}</p>${lleno?'<p class="sub">Cola llena.</p>':''}`:'')+
- (hq&&!e.hace?'':`<div class="acts">${e.hace?`<button data-a="reu-${k}">${b.reu==null?'Punto de reunión':'Cambiar reunión'}</button>${b.reu==null?'':`<button data-a="sinreu-${k}">Sin reunión</button>`}`:''}${hq?'':`<button data-a="demoler-${k}">Demoler</button>`}</div>`)}
+  ${aer?`<p class="sub">Lugares: ${LUGAR*b.l-cupo(sel,k)} de ${LUGAR*b.l} ocupados, contando la cola y los que vienen de otra base.${sin?b.l<3?' No entran más: mejorala o hacé otra base.':' No entran más.':''}</p>`:''}
+  <div class="cola" data-f="${k}">${[...Array(COLA)].map((_,j)=>b.cola[j]?`<button data-a="can-${k}.${j}" aria-label="Cancelar ${UNID[b.cola[j]].n} y recuperar $${UNID[b.cola[j]].c}">${img(b.cola[j])}${j?'':'<i><u></u></i>'}</button>`:'<span></span>').join('')}</div><p class="sub">${b.cola.length?'':'Cola vacía. Entran hasta '+COLA+'.'}</p>${cola?'<p class="sub">Cola llena.</p>':''}${aer?'<p class="sub">Para darles órdenes, tocá la base en el mapa.</p>':''}`:'')+
+ (hq&&!e.hace?'':`<div class="acts">${e.hace&&!aer?`<button data-a="reu-${k}">${b.reu==null?'Punto de reunión':'Cambiar reunión'}</button>${b.reu==null?'':`<button data-a="sinreu-${k}">Sin reunión</button>`}`:''}${hq?'':`<button data-a="demoler-${k}">Demoler</button>`}</div>`)}
 const HOJAS={
  sector(){const i=sel,s=S.sec[i],mio=s.o=='a',n=cuantos(i,'a'),e=cuantos(i,'r'),pel=peleaEn(i);let h=cab(NOMBRES[i],`${TERR[s.k][0]} · sector ${mio?'nuestro':'enemigo'} · ${n&&e?unid(n)+' contra '+e+' rojas':unid(mio?n:e)} · defensa x${defensa(s).toFixed(2).replace('.',',')}`);
   if(pel)h+='<p>Hay combate en este sector.</p>';
@@ -1355,7 +1553,7 @@ const HOJAS={
   else{if(e)h+=`<p class="sub">Rojos: ${compo(juntos(enSec(i,'r')))}.</p>`;
    h+=s.ob.map(b=>b?`<div class="it"><canvas data-b="${b.b}" data-o="r"></canvas><div>${EDIF[b.b].n}${b.b=='hq'?'<small>Si lo tomás, ganás la guerra</small>':`, nivel ${b.l}<small>${b.l>1?'Si lo tomás, es tuyo con un nivel menos':'Si lo tomás, puede quedar en pie o destruirse'}</small>`}</div><span></span></div>`:'').join('');
    if(S.tregua)h+='<p>Hay alto el fuego: no se puede atacar.</p>';
-   else h+=`<p class="sub">Para tomarlo, tocá una tropa tuya y después la bandera de este sector.</p>`+(!VEC[i].some(j=>S.sec[j].o=='a')?'<p class="sub">Está lejos del frente: para bombardear, primero tomá un sector vecino.</p>':`<div class="it sin"><div>Bombardear<small>Saca cerca del 40% de cada tipo de tropa. Baja ${s.k=='u'?12:6} el apoyo internacional</small></div><button data-a="bomba" ${S.m<70||e<1||S.cd.bom?'disabled':''}>${S.cd.bom?S.cd.bom+' días':'$70'}</button></div>`)}
+   else h+='<p class="sub">Para tomarlo, tocá una tropa tuya y después la bandera de este sector.</p>'}
   return h},
  decretos(){return cab('Decretos','Decisiones que valen para toda la zona')+`<p>Sueldo de la tropa</p><div class="acts" style="flex-wrap:nowrap">${SUELDO.map((x,k)=>`<button style="flex-basis:0" data-a="sue-${k}" class="${S.paga==k?'on':''}">${x[0]}</button>`).join('')}</div>`+
   DECR.map(d=>{const c=typeof d.c=='function'?d.c():d.c,e=S.cd[d.k];return `<div class="it sin"><div>${d.n}<small>${d.x}</small></div><button data-a="dec-${d.k}" ${e||S.m<c&&c?'disabled':''}>${e?e+' días':c?'$'+c:'Usar'}</button></div>`}).join('')+
@@ -1378,6 +1576,11 @@ const HOJAS={
   <div class="cu"><span>Construir y producir: sin ninguna tropa elegida, tocá el suelo de un sector tuyo. Hay hasta tres terrenos por sector.</span></div>
   <div class="cu"><span>Producción: cada edificio tiene una cola de 5. Pagás al encargar; si cancelás, vuelve toda la plata. Con más nivel sale más rápido. En el punto de reunión se juntan las unidades nuevas.</span></div>
   <div class="cu"><span>Si toman un sector, sus edificios cambian de dueño y bajan un nivel. Lo que estaba en la cola se pierde.</span></div>
+  <p style="margin-top:8px">Aviones</p>
+  <div class="cu"><span>Construí una base aérea: cada nivel da lugar a ${LUGAR} aviones. Para darles órdenes, tocá la base o el avión y después el destino, siempre dentro del círculo.</span></div>
+  <div class="cu"><span>Tocá un rojo para atacarlo, u otra base tuya para mudarlos. En el suelo, los cazas patrullan la zona y los bombarderos atacan ese punto; se cambia con los botones de abajo.</span></div>
+  <div class="cu"><span>Van, tiran, vuelven a cargar y repiten hasta que no quedan rojos o tocás Volver. No toman sectores. Si perdés la base, van a otra cercana con lugar; si no hay, se pierden.</span></div>
+  <div class="cu"><span>Contra los aviones rojos: cazas en la base, que salen solos a cortarles el paso, y antiaéreas cerca de tu tropa. Bombardear baja el apoyo del mundo, más todavía en los barrios. Algunas zonas no se bombardean.</span></div>
   <p style="margin-top:8px">Qué hacen solas</p>
   <div class="cu"><span>Tu orden siempre manda. Cuando la cumplen y pasan un día quietas, las tropas empiezan a decidir solas. Un globito te avisa, queda en el Parte y, si tocás la tropa, ves qué hace y por qué.</span></div>
   <div class="cu"><span>Automático: va a ayudar a las que pelean cerca, se cubre de la artillería que no alcanza, se mete en un edificio cercano si vienen rojos, se retira si va perdiendo y después vuelve a su puesto. Nunca toma sectores.</span></div>
@@ -1385,11 +1588,11 @@ const HOJAS={
   <div class="cu"><span>Agresivo: hace lo mismo que Automático y además ataca tropas y toma sectores cercanos cuando tiene ventaja.</span></div>
   <div class="cu"><span>La última tropa de tu cuartel o de un sector de frente no se va, aunque le convenga. Los rojos deciden con las mismas reglas.</span></div>
   <p style="margin-top:8px">Qué tropa usar</p>
-  ${[['inf','barata y rinde más en los barrios. Le gana al antitanque; contra tanques casi no hace daño.'],['ant','destroza tanques, sobre todo en los barrios. Pierde contra la infantería.'],['tan','rápido y fuerte en campo abierto y zonas sin casas. En los barrios sufre contra los antitanques.'],['art','pega desde muy lejos, por arriba de los edificios, si otra tropa ve el blanco. Si se le acercan a 6 casilleros, hace la mitad de daño: cuidala con otra tropa.'],['aae','pega poco en tierra. Su papel fuerte llega con los aviones, más adelante.']].map(([t,x])=>`<div class="cu"><span>${img(t)} ${UNID[t].n}: ${x}</span></div>`).join('')}
+  ${[['inf','barata y rinde más en los barrios. Le gana al antitanque; contra tanques casi no hace daño.'],['ant','destroza tanques, sobre todo en los barrios. Pierde contra la infantería.'],['tan','rápido y fuerte en campo abierto y zonas sin casas. En los barrios sufre contra los antitanques.'],['art','pega desde muy lejos, por arriba de los edificios, si otra tropa ve el blanco. Si se le acercan a 6 casilleros, hace la mitad de daño: cuidala con otra tropa.'],['aae','derriba aviones que pasan a 30 casilleros. En tierra pega poco.'],['caz','rápido. Les gana a los bombarderos y pierde contra la antiaérea. A las tropas casi no les hace daño.'],['bom','golpea fuerte a cualquier tropa de tierra que no tenga antiaérea cerca. No se defiende de los cazas.']].map(([t,x])=>`<div class="cu"><span>${img(t)} ${UNID[t].n}: ${x}</span></div>`).join('')}
   <div class="cu"><span>Tropa mixta: va al paso del más lento y se acerca hasta que todos llegan a tirar. El daño que recibe se reparte según la vida de cada tipo, así que los tanques cubren al resto. La artillería conviene mandarla aparte.</span></div><p class="sub">El mapa sale de OpenStreetMap. Los dos bandos y la historia son inventados.</p><div class="acts"><button data-a="nuevo">Empezar de nuevo</button></div>`},
  'st-m'(){const c=cuentas();return cab('Plata',pl(S.m)+' en caja')+cu([['Ayuda internacional',c.ay],['Fábricas',c.fa],['Sueldos de '+unid(tropas('a')),-c.su],['Por día',c.neto]],1)},
  'st-a'(){return cab('Apoyo de la tropa',Math.round(S.a)+' de 100. Fuerza actual x'+fuerza('a').toFixed(2).replace('.',','))+cu([...cuentas().a,['Por día',tot(cuentas().a)]],2)+'<p class="sub">Cada unidad perdida resta 0,45. Tomar un sector suma; perderlo resta 4.</p>'},
- 'st-i'(){return cab('Apoyo internacional',Math.round(S.i)+' de 100. Te da $'+(S.i*AYUDA).toFixed(1).replace('.',',')+' por día')+cu([...cuentas().i,['Por día',tot(cuentas().i)]],2)+'<p class="sub">Que te ataquen suma un poco. Atacar ciudades y bombardear resta.</p>'}};
+ 'st-i'(){return cab('Apoyo internacional',Math.round(S.i)+' de 100. Te da $'+(S.i*AYUDA).toFixed(1).replace('.',',')+' por día')+cu([...cuentas().i,['Por día',tot(cuentas().i)]],2)+'<p class="sub">Que te ataquen suma un poco. Atacar ciudades resta. Bombardear resta ${MUNDO.u} en un barrio y ${MUNDO.otro} en otro lado, una vez cada ${MUNDO.dias} días por sector.</p>'}};
 const cu=(l,d)=>l.filter(x=>x[1]).map(x=>`<div class="cu"><span>${x[0]}</span><span class="${x[1]<0?'neg':''}">${sg(x[1],d)}</span></div>`).join('');
 
 function carta(h){$('carta').innerHTML=h;$('modal').hidden=false;espera=true}
@@ -1411,22 +1614,23 @@ function accion(a){const [k,x]=a.split(/-(.+)/),s=S&&S.sec[sel];
  else if(k=='nosel')soltarSel();
  else if(k=='nolista')elige=null;
  else if(k=='cual'){const e=elige;elige=null;if(e)escoger(+x,e.op,e.de);if(e&&e.op=='orden')sumando=false}
+ else if(k=='suelo')gesto=x;
+ else if(k=='parar'&&ej(ts[0])?.av)ts.map(ej).forEach(regresar);
  else if(k=='parar'){const l=ts.map(ej),salen=l.every(u=>u.ed!=null);for(const u of l){if(salen)u.ed=null;parar(u)}}
  else if(k=='retirar'){if(!ts.filter(i=>retirar(ej(i))).length)aviso('No hay un sector seguro adonde ir');else ordenDada('¡Atrás!')}
- else if(k=='modo'){const l=Object.keys(MODOS),m=l[(l.indexOf(ej(ts[0]).modo)+1)%l.length];ts.map(ej).forEach(u=>{u.modo=m;if(u.plan)parar(u)});aviso(MODOS[m][1])}
+ else if(k=='modo'){const l=Object.keys(MODOS),m=l[(l.indexOf(ej(ts[0]).modo)+1)%l.length];ts.map(ej).forEach(u=>{u.modo=m;if(u.plan)u.av?regresar(u):parar(u)});aviso((ej(ts[0]).av?MODOSAV:MODOS)[m][1])}
  else if(k=='unir'){const d=ej(ts[0]);ts.slice(1).forEach(i=>ir(ej(i),ix(d),{t:'unir',id:d.id}));parar(d);ts=[d.id];sumando=false;ordenDada('Se juntan ahí')}
  else if(k=='dividir'){const m=ej(ts[0]).u,l=tipos(m);partir={};for(const t of l)partir[t]=m[t]>>1;if(!suma(partir))partir[l[0]]=1;sumando=false}
- else if(k=='separar'){const v=separar(ej(ts[0]),partir);partir=0;if(v){ts=[v.id];aviso('Listo. Tocá adónde va el grupo nuevo')}}
+ else if(k=='separar'){const u=ej(ts[0]),v=u.av?partirAv(u,suma(partir)):separar(u,partir);partir=0;if(v){ts=[v.id];aviso('Listo. Tocá adónde va el grupo nuevo')}}
  else if(k=='nomover')partir=0;
  else if('enc,can,mejorar,demoler,reu,sinreu'.split(',').includes(k)){const [n,y]=x.split('.'),b=s&&s.o=='a'&&s.ob[n];if(b){
-  if(k=='enc'){const c=UNID[y].c;if(EDIF[b.b].hace.includes(y)&&b.cola.length<COLA&&S.m>=c){S.m-=c;b.cola.push(y)}}
+  if(k=='enc'){const c=UNID[y].c;if(EDIF[b.b].hace.includes(y)&&b.cola.length<COLA&&S.m>=c&&(b.b!='aer'||cupo(sel,+n)>0)){S.m-=c;b.cola.push(y)}}
   else if(k=='can'){if(b.cola[y]){S.m+=UNID[b.cola[y]].c;b.cola.splice(y,1);if(y==0)b.f=0}}
   else if(k=='mejorar'){const c=mejora(b);if(b.b!='hq'&&S.m>=c&&b.l<3){S.m-=c;b.l++}}
-  else if(k=='demoler'){if(b.b!='hq'){for(const t of b.cola)S.m+=UNID[t].c;s.ob[n]=null;obstaculos()}}
+  else if(k=='demoler'){if(b.b=='aer'&&alojados(sel,+n))aviso('Primero mandá esos aviones a otra base');else if(b.b!='hq'){for(const t of b.cola)S.m+=UNID[t].c;s.ob[n]=null;obstaculos()}}
   else if(k=='sinreu')b.reu=null;
   else{soltarSel();fijar={i:sel,k:+n};vista='';sel=-1}}}
  else if(k=='con'){const e=EDIF[x],n=s.ob.findIndex(b=>!b);if(s.o=='a'&&S.m>=e.c&&n>=0){S.m-=e.c;s.ob[n]=edificio(x);obstaculos();for(const u of S.ej)if(!PISA[ix(u)]&&u.ed==null)mudar(u);parte(e.n+' en '+NOMBRES[sel]+'.')}}
- else if(k=='bomba'){if(S.m>=70&&!S.cd.bom&&!S.tregua&&cuantos(sel,'r')&&VEC[sel].some(j=>S.sec[j].o=='a')){S.m-=70;S.cd.bom=6;const m=bombazo(sel);S.i=cl(S.i-(s.k=='u'?12:6),0,100);parte(`Bombardeo en ${NOMBRES[sel]}: los rojos pierden ${compo(m)}.`)}}
  else if(k=='sue')S.paga=+x;
  else if(k=='dec'){const d=DECR.find(d=>d.k==x),c=typeof d.c=='function'?d.c():d.c;if(!S.cd[x]&&(S.m>=c||!c)){S.m-=c;S.cd[x]=d.cd;d.f();parte(d.n+'.')}}
  else if(k=='paz'){if(pazOk())fin(1,'¡Firmaste la paz!','Los dos bandos bajaron las armas. El mundo entero te aplaude.')}
@@ -1485,8 +1689,8 @@ function autoprueba(){const antes=[S,ts,sinGuardar,acc,sel,vista],mal=[],ok=(c,t
   accion('enc-1.inf');const m0=S.m;accion('demoler-1');ok(S.m==m0+12&&!S.sec[23].ob[1],'demoler devuelve la cola');accion('demoler-0');ok(S.sec[23].ob[0].b=='hq','el cuartel general no se demuele');
   // captura en las dos direcciones
   for(const o of['a','r']){limpio();const s=S.sec[22];s.o=o=='a'?'r':'a';s.ob=[{...edificio('fta'),l:3,cola:['tan'],f:.5,reu:5},{...edificio('cua'),l:2},null];tomar(22,o);ok(s.o==o&&s.ob[0].b=='fta'&&s.ob[0].l==2&&!s.ob[0].cola.length&&s.ob[0].f==0&&s.ob[0].reu==null&&s.ob[1].l==1,'captura: cambia de dueño, baja un nivel y pierde la cola ('+o+')')}
-  // bombardeo mixto y sueldos
-  limpio();crear('r',CEN[10],{inf:10,tan:3});crear('r',CEN[10],{inf:5});const bo=bombazo(10),qu=juntos(S.ej);ok(bo.inf==6&&bo.tan==1&&qu.inf==9&&qu.tan==2,'bombardeo: 40% de cada tipo');limpio();crear('a',CEN[23],{inf:2,tan:2});igual(cuentas().su,4,'sueldo por tipo');
+  // sueldos
+  limpio();crear('a',CEN[23],{inf:2,tan:2});igual(cuentas().su,4,'sueldo por tipo');
   // duelos a igual costo, sin defensa de dueño
   const duelo=(t,q,i)=>{limpio();S.a=49.8;S.sec[i].o='n';const l=[t,q].map((t,k)=>crear(k?'r':'a',{a:CEN[i].a+4*k,b:CEN[i].b},{[t]:Math.round(360/UNID[t].c)}));for(let n=0;n<4e3&&S.ej.length>1;n++){combate();S.h++}return S.ej[0]==l[0]};
   ok(duelo('inf','ant',10)&&duelo('inf','ant',5),'infantería le gana a antitanque');ok(duelo('tan','inf',10)&&duelo('tan','inf',5),'tanque le gana a infantería');ok(duelo('ant','tan',10)&&!duelo('ant','tan',5),'antitanque le gana a tanque en barrio, no en campo abierto');
@@ -1522,6 +1726,31 @@ function autoprueba(){const antes=[S,ts,sinGuardar,acc,sel,vista],mal=[],ok=(c,t
    limpio();const t=crear('a',CEN[5],{tan:1}),b=crear('r',{a:CEN[5].a-5,b:CEN[5].b+5},{ant:1});t.modo='mantener';t.rc=t.rt=7;combate();const quieto=vida(b)==1;for(let k=0;k<30&&vida(b)==1;k++){S.h++;combate()}ok(quieto&&vida(b)<1&&difR(t.rt,3)<=ARMA.tan.arco+1e-9&&t.tor==(Math.round(t.rt)&7),'torreta: primero gira, después tira')}
   azul();{const u=libre(crear('a',CEN[10],{inf:5}));rojo(tierra(10,14),{inf:9});ok(hizo(u,160).has('edificio'),'IA: se mete en un edificio');const k=EDI.findIndex(e=>e.cap>5&&e.r==null||e.cap>5),v=crear('a',pto(EDI[k].p[0]),{inf:4});entrar(v,k,{ia:1});v.modo='mantener';libre(v);hizo(v,90);ok(v.ed==k,'IA: en Mantener no sale del edificio')}
   limpio();{const L=[...ADOR.keys()].filter(i=>ADOR[i]==3),j=L.find(i=>PISA[i-2]&&PISA[i+2]&&!MURO[i-1-NA]&&!MURO[i-1+NA]);ok(L.length>50&&L.every(i=>!PISA[i]),'medianeras: hay y no se pisan');ok(ve(j-2,j+2)&&amparo(pto(j-2),{...pto(j+2),a:pto(j+2).a+4})==REPARO,'medianeras: dejan ver y cubren un poco')}
+  // aviones. con(): sector 23 con una base de nivel l; hasta(f,n): avanza hasta que se cumple f
+  const con=(i=23,l=1,o='a')=>{S.sec[i].o=o;S.sec[i].ob[1]={...edificio('aer'),l};obstaculos()},hasta=(f,n=400)=>{while(n--&&!f())tick();return!!f()},T0=(x,y=0,i=23)=>tierra(i,x,y);
+  azul();{S.m=1000;con();sel=23;for(let k=0;k<6;k++)accion('enc-1.'+(k%2?'caz':'bom'));const b=S.sec[23].ob[1];ok(b.cola.length==4&&S.m==1000-250&&cupo(23,1)==0,'base aérea: 4 lugares por nivel y se cobra al encargar');accion('can-1.1');ok(b.cola.length==3&&S.m==1000-195&&cupo(23,1)==1,'base aérea: cancelar devuelve y libera el lugar');
+   pasar(6*PASOS);ok(S.av.length==1&&S.av[0].u.bom==1&&!vuela(S.av[0]),'base aérea: el avión queda estacionado');b.cola=[];b.l=2;S.sec[22].o='a';con(22);const v=escuadra('a',22,1,'caz',3);ok(!mandarAv(v,{t:'base',i:23,k:1})&&cupo(23,1)==4,'base aérea: cuenta los que vienen de otra');
+   ok(hasta(()=>enBase(v,23,1)&&!vuela(v))&&!v.orden&&cupo(22,1)==4,'cambio de base');const w=escuadra('a',22,1,'caz',4);escuadra('a',23,1,'bom',2);ok(mandarAv(w,{t:'base',i:23,k:1}).startsWith('No hay lugar')&&!w.orden,'cambio de base: sin lugar no va');igual(cuentas().su,3*2.5+7*2,'sueldo de los aviones')}
+  azul();{con();const e=rojo(T0(60),{inf:10}),v=escuadra('a',23,1,'bom',2),i0=S.i;ok(!mandarAv(v,{t:'atacar',id:e.id}),'atacar: dentro del radio');ok(hasta(()=>e.aire>0)&&v.carga==0&&v.fase=='vuelta','atacar: una pasada y vuelve a cargar');const g=total(e);ok(g<10&&S.i<i0-MUNDO.otro+1,'atacar: pega y baja el apoyo');const i1=S.i,t1=e.aire;ok(hasta(()=>e.aire>t1)&&S.i>i1-1,'atacar: repite, y el apoyo se paga una vez');
+   regresar(v);ok(hasta(()=>!vuela(v))&&!v.orden,'cancelar: vuelve a la base');ok(mandarAv(v,{t:'atacar',a:e.a+400,b:e.b}).includes('radio')&&mandarAv(v,{t:'patrullar',a:sede(v).a-300,b:sede(v).b}).includes('radio')&&!v.orden,'fuera del radio no se puede')}
+  azul();{con();const e=rojo(T0(50),{inf:3}),v=escuadra('a',23,1,'bom',1);mandarAv(v,{t:'atacar',a:e.a+6,b:e.b});ok(hasta(()=>e.aire>0),'atacar un punto: le tira al que está cerca');quitar(e);ok(hasta(()=>!v.orden&&!vuela(v)),'atacar un punto: sin nadie, vuelven y termina');
+   mandarAv(v,{t:'patrullar',a:e.a,b:e.b});ok(hasta(()=>v.fase=='zona'),'patrullar: llega y da vueltas');let m=0;pasar(PASOS);m=dist(v,v.orden);ok(m<20,'patrullar: se queda en la zona');ok(hasta(()=>v.fase=='vuelta')&&hasta(()=>v.fase=='zona'),'patrullar: carga y vuelve a salir')}
+  {const e=[],zona=VEDADOS[0];azul();con();const v=escuadra('a',23,1,'bom',1),p=CEN[zona];v.base=[zona,0];ok(VEDADOS.every(z=>vedado(CEN[z]))&&mandarAv(v,{t:'atacar',...p})=='Esa zona no se bombardea'&&!v.orden,'hay zonas que no se bombardean')}
+  // perder la base
+  azul();{con();con(22);const v=escuadra('a',23,1,'caz',3),w=escuadra('a',23,1,'bom',2);mandarAv(w,{t:'patrullar',a:CEN[23].a-30,b:CEN[23].b});pasar(6);ok(vuela(w),'en vuelo');S.sec[HQ].ob[1]=null;S.sec[23].o='r';evacuar(23);const l=S.av.filter(v=>enBase(v,22,1));ok(l.reduce((n,v)=>n+total(v),0)==4&&S.av.length==l.length,'sin base: van a otra con lugar y los que no entran se pierden');
+   ok(hasta(()=>S.av.every(v=>!vuela(v))),'sin base: llegan');S.sec[22].ob[1]=null;evacuar(22);ok(!S.av.length,'sin ninguna base se pierden')}
+  // combate en el aire
+  azul();{con();con(22,1,'r');const c=escuadra('a',23,1,'caz',2),b=escuadra('r',22,1,'bom',2);c.ocup=-1e6;const mia=rojo(T0(10),{inf:1});mia.o='a';mia.hp.inf=10;ok(!mandarAv(b,{t:'patrullar',...pto(ix(T0(20)))}),'bombardero rojo sale');ok(hasta(()=>c.plan&&c.plan.t=='intercepta'),'IA: el caza en base intercepta');ok(hasta(()=>!ej(b.id))&&ej(c.id),'el caza le gana al bombardero');ok(hasta(()=>!vuela(c)&&!c.orden),'el caza vuelve');
+   const d=escuadra('r',22,1,'bom',1);c.modo='mantener';c.ocup=-1e6;mandarAv(d,{t:'patrullar',...pto(ix(T0(20)))});pasar(60);ok(!vuela(c),'IA: en Mantener el caza no sale')}
+  azul();{con();const a=rojo(T0(60),{aae:5}),v=escuadra('a',23,1,'bom',2);a.ra=a.rt=a.rc=rumboA(a,sede(v));mandarAv(v,{t:'atacar',id:a.id});ok(hasta(()=>v.hp.bom<48||!ej(v.id)),'la antiaérea les tira');ok(hasta(()=>!ej(v.id),900)&&ej(a.id),'la antiaérea le gana al bombardero');
+   const q=rojo(T0(60,20),{aae:1}),w=escuadra('a',23,1,'caz',1);for(const e of S.ej)if(e!=q)quitar(e);w.fase='zona';w.orden={t:'patrullar',a:q.a+40,b:q.b};w.a=q.a+20;w.b=q.b;q.ra=q.rt=q.rc=4;combate();ok(vida(w)==1,'antiaérea: no tira afuera de su arco');q.ra=0;combate();ok(vida(w)<1,'antiaérea: tira adentro de su arco')}
+  // la que atacan aviones: con una antiaérea cerca, va con ella; si no, a un barrio. En Mantener, se queda
+  for(const [n,aa,m] of[['abrigo',1,'auto'],['',1,'mantener']]){azul();const u=libre(crear('a',CEN[5],{inf:5}));if(aa){const x=crear('a',tierra(5,60),{aae:2});x.modo='mantener'}u.modo=m;u.aire=ahora();const i=ix(u),h=hizo(u,60);ok(n?h.has(n):ix(u)==i&&!h.size,'IA: bajo ataque aéreo ('+(n||m)+')')}
+  azul();{const u=libre(crear('a',CEN[5],{tan:2}));libre(crear('a',CEN[5],{inf:1})).modo='mantener';u.aire=ahora();const h=hizo(u,60);ok(h.has('dispersa')||h.has('edificio')||S.sec[5].k=='u','IA: sin antiaérea se dispersa');const x=libre(crear('a',tierra(5,50),{aae:1}));u.dair=20;ok(hizo(x,60).has('custodia'),'IA: la antiaérea va con la que más atacan')}
+  azul();{S.sec[22].o='r';con(22,1,'r');const y=crear('a',T0(12),{inf:8});y.modo='mantener';crear('a',CEN[23],{inf:3}).modo='mantener';const b=escuadra('r',22,1,'bom',2);ok(hasta(()=>b.plan&&b.plan.t=='bombardeo',60),'IA roja: manda bombarderos');limpio();azul();con();rojo(T0(30),{inf:8});const v=escuadra('a',23,1,'bom',2);v.ocup=-1e6;pasar(80);ok(!vuela(v),'IA: en Automático tus bombarderos no salen solos')}
+  // partida sin aviones, y recarga con aviones en el aire
+  limpio();{const g=JSON.parse(JSON.stringify(S));g.ej=[];S.ej=[];crear('a',CEN[5],{aae:1});g.ej=JSON.parse(JSON.stringify(S.ej));g.cd.bom=4;delete g.av;delete g.raire;for(const x of g.sec){delete x.bom;delete x.bor}for(const k of['aire','dair','ra','toa'])delete g.ej[0][k];completar(g);ok(g.av.length==0&&g.raire>0&&!('bom' in g.cd)&&g.sec.every(x=>x.bom<0&&x.bor<0)&&g.ej[0].dair===0&&g.ej[0].ra==g.ej[0].rt,'partida sin aviones: completa lo que falta')}
+  azul();{con();const e=rojo(T0(60),{inf:9,aae:1}),v=escuadra('a',23,1,'bom',2),w=escuadra('a',23,1,'caz',1);mandarAv(v,{t:'atacar',id:e.id});mandarAv(w,{t:'patrullar',a:e.a,b:e.b});pasar(12);ok(vuela(v)&&vuela(w),'hay aviones en el aire');const c=JSON.stringify(S);pasar(150);const f=JSON.stringify(S);S=completar(JSON.parse(c));pasar(150);ok(JSON.stringify(S)==f,'guardar con aviones en el aire y seguir da lo mismo')}
   // planes en curso: guardar y seguir da lo mismo
   nueva('Prueba',2,11);S.prox=1e9;S.ej.forEach(u=>u.ocup=-1e6);pasar(20*PASOS+7);for(let n=0;n<4e3&&!S.ej.some(u=>u.plan&&u.orden);n++)tick();{const c=JSON.stringify(S);ok(S.ej.some(u=>u.plan&&u.orden),'hay planes en curso');pasar(130);const f=JSON.stringify(S);S=completar(JSON.parse(c));pasar(130);ok(JSON.stringify(S)==f,'guardar con planes en curso y seguir da lo mismo')}
   for(const m of['auto','agresivo']){azul();const j=VEC[10].find(j=>j!=HQR&&dist(CEN[j],CEN[10])<=85);S.sec[j].o='r';const u=libre(crear('a',CEN[10],{inf:6}));libre(crear('a',CEN[10],{inf:2})).modo='mantener';u.modo=m;hizo(u,300);ok(S.sec[j].o==(m=='auto'?'r':'a'),'IA: '+m+' frente a un sector vecino vacío')}
